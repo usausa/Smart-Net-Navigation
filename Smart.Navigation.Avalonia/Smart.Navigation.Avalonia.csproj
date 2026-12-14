@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Usa.Smart.Core" Version="3.2.0" />
   </ItemGroup>
 
