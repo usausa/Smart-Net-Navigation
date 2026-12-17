@@ -195,6 +195,61 @@ public sealed class GroupPushStrategyTests
     }
 
     [Fact]
+    public static void GroupPushExistAndBringPassesRestoredView()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        var navigated = new Holder<NavigationEventArgs>();
+        navigator.Navigated += (_, args) => { navigated.Value = args; };
+
+        // Act
+        navigator.Forward(typeof(FormA1));
+
+        navigator.GroupPush(typeof(FormEventA));
+
+        var formEventA = (FormEventA)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormB1));
+
+        formEventA.Recorder.Events.Clear();
+
+        navigator.GroupPush(typeof(FormA1));
+
+        // Assert
+        Assert.Same(formEventA, navigated.Value.ToView);
+        Assert.Same(formEventA, navigated.Value.ToTarget);
+        Assert.Equal(["OnActivated", "OnNavigatingTo", "OnNavigatedTo"], formEventA.Recorder.Events);
+    }
+
+    [Fact]
+    public static void GroupPushExistAndBringResolvesRestoredTarget()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockWindowProvider()
+            .ToNavigator();
+
+        var navigated = new Holder<NavigationEventArgs>();
+        navigator.Navigated += (_, args) => { navigated.Value = args; };
+
+        // Act
+        navigator.Forward(typeof(WindowA1));
+
+        var windowA1 = (WindowA1)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(WindowB1));
+
+        navigator.GroupPush(typeof(WindowA1));
+
+        // Assert
+        Assert.Same(windowA1, navigated.Value.ToView);
+        Assert.Same(windowA1.Context, navigated.Value.ToTarget);
+    }
+
+    [Fact]
     public static void GropedPushExistAndNotBring()
     {
         // Arrange
@@ -473,4 +528,32 @@ public sealed class GroupPushStrategyTests
     public class FormBaseA : MockForm;
 
     public sealed class FormA3 : FormBaseA;
+
+    [Group(Group.A)]
+    public sealed class FormEventA : MockForm, INavigationEventSupport, INavigationLifecycleSupport
+    {
+        public EventRecorder Recorder { get; } = new();
+
+        public void OnNavigatingFrom(INavigationContext context) => Recorder.Events.Add(nameof(OnNavigatingFrom));
+
+        public void OnNavigatingTo(INavigationContext context) => Recorder.Events.Add(nameof(OnNavigatingTo));
+
+        public void OnNavigatedTo(INavigationContext context) => Recorder.Events.Add(nameof(OnNavigatedTo));
+
+        public void OnActivated() => Recorder.Events.Add(nameof(OnActivated));
+
+        public void OnDeactivated() => Recorder.Events.Add(nameof(OnDeactivated));
+    }
+
+    [Group(Group.A)]
+    public sealed class WindowA1 : MockWindow
+    {
+        public WindowA1()
+        {
+            Context = new object();
+        }
+    }
+
+    [Group(Group.B)]
+    public sealed class WindowB1 : MockWindow;
 }

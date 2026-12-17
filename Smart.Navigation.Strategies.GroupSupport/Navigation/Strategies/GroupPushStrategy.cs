@@ -85,7 +85,7 @@ public sealed class GroupPushStrategy : INavigationStrategy
             return controller.CreateView(descriptor.Type);
         }
 
-        return controller.ViewStack[PreparedGroups[^1]];
+        return controller.ViewStack[PreparedGroups[^1]].View;
     }
 
     public void UpdateStack(INavigationController controller, object toView)
