@@ -9,19 +9,16 @@
              x:Class="Example.WindowsApp.Modules.Effect.EffectDemoView"
              s:DataContextResolver.Type="{x:Type effect:EffectDemoViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type effect:EffectDemoViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              Background="#FFF0F8FF"
              views:ShellProperty.Title="Effect Demo">
 
     <Grid>
         <StackPanel Margin="10"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock HorizontalAlignment="Center"
                        Text="Effect Demo"
-                       FontSize="20"
-                       FontWeight="Bold" />
+                       FontSize="20" FontWeight="Bold" />
             <TextBlock Margin="0,8,0,0"
                        HorizontalAlignment="Center">
                 <Run Text="Played: " />
@@ -31,8 +28,7 @@
         </StackPanel>
         <Button Width="100"
                 Margin="10"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Bottom"
+                HorizontalAlignment="Left" VerticalAlignment="Bottom"
                 Command="{Binding Back}"
                 Content="Back" />
     </Grid>

@@ -10,22 +10,19 @@
              x:Class="Example.WindowsApp.Modules.Stack.Stack3View"
              s:DataContextResolver.Type="{x:Type stack:Stack3ViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type stack:Stack3ViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              views:ShellProperty.Title="Stack3">
 
     <Grid>
         <Button Width="75"
                 Margin="10,10,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Pop}"
                 CommandParameter="{markup:Int32 1}"
                 Content="Pop" />
         <Button Width="75"
                 Margin="90,10,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Pop}"
                 CommandParameter="{markup:Int32 2}"
                 Content="Pop2" />

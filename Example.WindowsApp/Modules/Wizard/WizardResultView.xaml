@@ -10,37 +10,30 @@
              x:Class="Example.WindowsApp.Modules.Wizard.WizardResultView"
              s:DataContextResolver.Type="{x:Type wizard:WizardResultViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type wizard:WizardResultViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              views:ShellProperty.Title="WizardResult">
     <Grid>
-        <TextBox Width="155"
-                 Height="23"
+        <TextBox Width="155" Height="23"
                  Margin="10,10,0,0"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Top"
+                 HorizontalAlignment="Left" VerticalAlignment="Top"
+                 TextWrapping="Wrap"
                  Text="{Binding Context.Value.Data1}"
-                 IsReadOnly="True"
-                 TextWrapping="Wrap" />
-        <TextBox Width="155"
-                 Height="23"
+                 IsReadOnly="True" />
+        <TextBox Width="155" Height="23"
                  Margin="10,38,0,0"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Top"
+                 HorizontalAlignment="Left" VerticalAlignment="Top"
+                 TextWrapping="Wrap"
                  Text="{Binding Context.Value.Data2}"
-                 IsReadOnly="True"
-                 TextWrapping="Wrap" />
+                 IsReadOnly="True" />
         <Button Width="75"
                 Margin="10,66,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Forward}"
                 CommandParameter="{x:Type wizard:WizardInput2View}"
                 Content="Prev" />
         <Button Width="75"
                 Margin="90,66,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Forward}"
                 CommandParameter="{x:Type modules:MenuView}"
                 Content="Complete" />

@@ -1,0 +1,241 @@
+{
+  "$schema": "https://raw.githubusercontent.com/usausa/vsext-format-xaml/main/schemas/format-xaml.schema.json",
+
+  // Common
+  "indentSize": 4,
+
+  // Elements
+  "indentElements": true,
+  "breakElements": true,
+  "maxBlankLines": null,
+
+  // Attribute wrapping
+  "maxAttributesOnOneLine": 1,
+  "maxAttributesPerLine": 4,
+  "firstAttributeOnSameLine": true,
+  "fillFirstLine": true,
+  "attributeIndent": "align",
+  "maxLineLength": null,
+  "separateMarkupExtensions": true,
+  "noWrapElements": [
+    "RadialGradientBrush", "GradientStop", "LinearGradientBrush", "DropShadowEffect",
+    "ScaleTransform", "SkewTransform", "RotateTransform", "TranslateTransform",
+    "Trigger", "Condition", "Setter"
+  ],
+  "rootElementWrap": "default",
+
+  // Attribute groups and order
+  "attributeGroups": [
+    // XAML
+    "xmlns",
+    "xmlns:x",
+    "xmlns:d",
+    "xmlns:mc",
+
+    // Behaviors
+    "xmlns:i",
+
+    // Smart
+    "xmlns:s",
+    "xmlns:navigation",
+
+    // Resources
+    "xmlns:fonts",
+    "xmlns:strings",
+
+    // Application
+    "xmlns:application",
+    "xmlns:app",
+    "xmlns:local",
+    "xmlns:shell",
+    "xmlns:diagnostics",
+
+    // UI parts
+    "xmlns:animations",
+    "xmlns:behaviors",
+    "xmlns:controls",
+    "xmlns:converters",
+    "xmlns:effects",
+    "xmlns:markup",
+
+    // Domain and logic
+    "xmlns:domain",
+    "xmlns:enums",
+    "xmlns:logic",
+    "xmlns:helpers",
+
+    // Components and services
+    "xmlns:components",
+    "xmlns:services",
+
+    // State
+    "xmlns:state",
+
+    // Models
+    "xmlns:models",
+    "xmlns:entity",
+
+    // Views and modules
+    "xmlns:views",
+    "xmlns:modules",
+    "xmlns:module",
+
+    // Other namespaces
+    "xmlns:*",
+
+    // Design-time
+    "mc:Ignorable, d:IsDataSource, d:LayoutOverrides, d:IsStaticText",
+
+    // XAML directives
+    "x:TypeArguments",
+    "x:Class",
+    "x:Type",
+    "x:Key, Key",
+    "x:Name, Name",
+    "x:Uid, Uid",
+
+    // Behavior key
+    "s:Behavior.Key",
+
+    // Style target
+    "TargetType, BasedOn",
+
+    // Setter target
+    "TargetName",
+    "Property",
+
+    // Attached layout
+    "Grid.Row, Grid.RowSpan, Grid.Column, Grid.ColumnSpan",
+    "Canvas.Left, Canvas.Top, Canvas.Right, Canvas.Bottom",
+    "DockPanel.Dock",
+
+    // Data context
+    "s:DataContextResolver.*",
+    "DataContext",
+    "d:DataContext",
+
+    // Style
+    "Style",
+
+    // Size
+    "RowDefinitions",
+    "ColumnDefinitions",
+    "Rows, Columns",
+    "Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight",
+    "d:DesignWidth, d:DesignHeight",
+
+    // Window
+    "ResizeMode",
+    "WindowStartupLocation, SizeToContent, ShowInTaskbar",
+
+    // Attached properties
+    "controls:*",
+    "behaviors:*",
+    "s:*",
+    "navigation:*",
+    "effects:*",
+
+    // Layout
+    "Orientation",
+    "Margin, Padding",
+    "HorizontalAlignment, VerticalAlignment",
+    "TextAlignment, HorizontalContentAlignment, VerticalContentAlignment, Panel.ZIndex",
+    "TextWrapping, TextTrimming",
+
+    // Items and sources
+    "ItemsSource",
+    "ItemTemplate",
+    "SelectedItem",
+    "SelectionMode",
+    "HorizontalScrollBarVisibility, VerticalScrollBarVisibility",
+    "Source",
+    "Offset",
+
+    // Commands
+    "Command, CommandParameter",
+    "IsDefault, IsCancel",
+
+    // State
+    "IsEnabled",
+    "IsChecked",
+    "IsOpen",
+    "IsIndeterminate",
+    "Visibility",
+    "IsHitTestVisible",
+    "Focusable, IsTabStop, TabIndex",
+    "Cursor",
+
+    // Values
+    "Binding",
+    "Path, Converter, StringFormat, TargetNullValue",
+    "ResourceKey",
+    "Value",
+    "Minimum, Maximum",
+    "StartPoint, EndPoint",
+
+    // Content
+    "Title",
+    "Header",
+    "Icon",
+    "Text",
+    "Content",
+    "ImageSource",
+
+    // Appearance
+    "FontFamily, FontSize, FontWeight, FontStyle",
+    "Color, Background, BackgroundColor, Foreground",
+    "Brush",
+    "Data, Points",
+    "Stretch",
+    "Fill",
+    "Opacity",
+    "RenderTransform, RenderTransformOrigin",
+    "ClipToBounds",
+    "Stroke, StrokeThickness",
+    "StrokeDashArray, StrokeStartLineCap, StrokeEndLineCap, StrokeLineJoin",
+    "BorderBrush, BorderThickness, CornerRadius",
+    "Radius",
+    "RadiusX, RadiusY",
+
+    // Animation
+    "Storyboard.*, From, To, Duration",
+
+    // Input
+    "InputScope",
+
+    // Slider
+    "IsSnapToTickEnabled, TickFrequency",
+
+    // Popup
+    "HorizontalOffset, VerticalOffset",
+
+    // Tooltip
+    "ToolTip",
+
+    // Others
+    "*",
+    "*:*",
+
+    // Events
+    "Click",
+
+    // Converter properties
+    "TrueValue, FalseValue",
+    "HandleEmptyString",
+    "NullValue",
+    "NonNullValue",
+    "DefaultValue"
+  ],
+  "separateAttributeGroups": true,
+  "separateCatchAllAttributes": true,
+  "sortAttributes": true,
+  "sortAttributesByName": true,
+
+  // Tags
+  "closingBracketOnNewLine": false,
+  "spaceBeforeClosingSlash": true,
+  "collapseEmptyElements": "whitespace",
+
+  // Comments
+  "commentPadding": 1
+}

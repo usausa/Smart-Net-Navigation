@@ -9,19 +9,16 @@
              x:Class="Example.WindowsApp.Modules.Effect.EffectDialogView"
              s:DataContextResolver.Type="{x:Type effect:EffectDialogViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type effect:EffectDialogViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              Background="#FFFFF8DC"
              views:ShellProperty.Title="Dialog Demo">
 
     <Grid>
         <StackPanel Margin="10"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock HorizontalAlignment="Center"
                        Text="Dialog Demo"
-                       FontSize="20"
-                       FontWeight="Bold" />
+                       FontSize="20" FontWeight="Bold" />
             <TextBlock Margin="0,12,0,0"
                        HorizontalAlignment="Center">
                 <Run Text="Applied Effect: " />
@@ -32,8 +29,7 @@
         </StackPanel>
         <Button Width="100"
                 Margin="10"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Bottom"
+                HorizontalAlignment="Left" VerticalAlignment="Bottom"
                 Command="{Binding Back}"
                 Content="Back" />
     </Grid>

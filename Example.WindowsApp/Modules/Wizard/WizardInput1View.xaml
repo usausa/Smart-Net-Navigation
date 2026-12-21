@@ -10,29 +10,24 @@
              x:Class="Example.WindowsApp.Modules.Wizard.WizardInput1View"
              s:DataContextResolver.Type="{x:Type wizard:WizardInput1ViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type wizard:WizardInput1ViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              views:ShellProperty.Title="WizardInput1">
 
     <Grid>
-        <TextBox Width="155"
-                 Height="23"
+        <TextBox Width="155" Height="23"
                  Margin="10,10,0,0"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Top"
-                 Text="{Binding Context.Value.Data1}"
-                 TextWrapping="Wrap" />
+                 HorizontalAlignment="Left" VerticalAlignment="Top"
+                 TextWrapping="Wrap"
+                 Text="{Binding Context.Value.Data1}" />
         <Button Width="75"
                 Margin="10,38,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Forward}"
                 CommandParameter="{x:Type modules:MenuView}"
                 Content="Cancel" />
         <Button Width="75"
                 Margin="90,38,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
                 Command="{Binding Forward}"
                 CommandParameter="{x:Type wizard:WizardInput2View}"
                 Content="Next" />

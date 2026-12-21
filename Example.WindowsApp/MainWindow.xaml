@@ -11,10 +11,9 @@
         x:Class="Example.WindowsApp.MainWindow"
         s:DataContextResolver.Type="{x:Type local:MainWindowViewModel}"
         d:DataContext="{d:DesignInstance Type={x:Type local:MainWindowViewModel}}"
-        Width="496"
-        Height="359"
-        Title="{Binding Title.Value}"
-        ResizeMode="CanMinimize">
+        Width="496" Height="359"
+        ResizeMode="CanMinimize"
+        Title="{Binding Title.Value}">
 
     <i:Interaction.Behaviors>
         <views:ShellUpdateBehavior Navigator="{Binding Navigator, Mode=OneTime}" />

@@ -9,8 +9,7 @@
              x:Class="Example.WindowsApp.Modules.Effect.EffectMenuView"
              s:DataContextResolver.Type="{x:Type effect:EffectMenuViewModel}"
              d:DataContext="{d:DesignInstance Type={x:Type effect:EffectMenuViewModel}}"
-             d:DesignWidth="480"
-             d:DesignHeight="320"
+             d:DesignWidth="480" d:DesignHeight="320"
              views:ShellProperty.Title="Effect Menu">
 
     <Grid Margin="10">
@@ -28,8 +27,8 @@
                    FontWeight="Bold" />
 
         <UniformGrid Grid.Row="1"
-                     VerticalAlignment="Top"
-                     Columns="3">
+                     Columns="3"
+                     VerticalAlignment="Top">
             <Button Margin="3"
                     Command="{Binding Navigate}"
                     CommandParameter="Forward"
