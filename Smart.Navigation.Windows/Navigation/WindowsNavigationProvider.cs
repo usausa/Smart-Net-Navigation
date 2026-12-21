@@ -28,7 +28,13 @@ public sealed class WindowsNavigationProvider : IAsyncNavigationProvider
 
     public object? ResolveTarget(object view)
     {
-        return Unsafe.As<FrameworkElement>(view).DataContext;
+        return ResolveDataContext(Unsafe.As<FrameworkElement>(view));
+    }
+
+    private static object? ResolveDataContext(FrameworkElement element)
+    {
+        var dataContext = element.DataContext;
+        return (dataContext is not null) && ReferenceEquals(dataContext, (element.Parent as FrameworkElement)?.DataContext) ? null : dataContext;
     }
 
     // ------------------------------------------------------------
@@ -57,7 +63,7 @@ public sealed class WindowsNavigationProvider : IAsyncNavigationProvider
         var element = Unsafe.As<FrameworkElement>(view);
 
         (element as IDisposable)?.Dispose();
-        (element.DataContext as IDisposable)?.Dispose();
+        (ResolveDataContext(element) as IDisposable)?.Dispose();
         element.DataContext = null;
 
         container.Children.Remove(element);

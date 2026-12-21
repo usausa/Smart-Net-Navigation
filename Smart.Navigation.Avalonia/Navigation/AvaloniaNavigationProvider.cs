@@ -31,7 +31,13 @@ public sealed class AvaloniaNavigationProvider : IAsyncNavigationProvider
 
     public object? ResolveTarget(object view)
     {
-        return Unsafe.As<Control>(view).DataContext;
+        return ResolveDataContext(Unsafe.As<Control>(view));
+    }
+
+    private static object? ResolveDataContext(Control element)
+    {
+        var dataContext = element.DataContext;
+        return (dataContext is not null) && ReferenceEquals(dataContext, element.Parent?.DataContext) ? null : dataContext;
     }
 
     // ------------------------------------------------------------
@@ -61,7 +67,7 @@ public sealed class AvaloniaNavigationProvider : IAsyncNavigationProvider
         var focusWithin = options.RestoreFocus && element.IsKeyboardFocusWithin;
 
         (element as IDisposable)?.Dispose();
-        (element.DataContext as IDisposable)?.Dispose();
+        (ResolveDataContext(element) as IDisposable)?.Dispose();
         element.DataContext = null;
 
         container.Children.Remove(element);

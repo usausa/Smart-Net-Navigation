@@ -27,7 +27,7 @@ public sealed class MauiNavigationProvider : IAsyncNavigationProvider
 
     public object? ResolveTarget(object view)
     {
-        return Unsafe.As<View>(view).BindingContext;
+        return GetOwnBindingContext(Unsafe.As<View>(view));
     }
 
     // ------------------------------------------------------------
@@ -61,7 +61,7 @@ public sealed class MauiNavigationProvider : IAsyncNavigationProvider
 
         Cleanup(v);
         (view as IDisposable)?.Dispose();
-        (v.BindingContext as IDisposable)?.Dispose();
+        (GetOwnBindingContext(v) as IDisposable)?.Dispose();
         v.BindingContext = null;
 
         container.Children.Remove(v);
@@ -177,6 +177,12 @@ public sealed class MauiNavigationProvider : IAsyncNavigationProvider
     // ------------------------------------------------------------
     // Helper
     // ------------------------------------------------------------
+
+    private static object? GetOwnBindingContext(View element)
+    {
+        var bindingContext = element.BindingContext;
+        return (bindingContext is not null) && ReferenceEquals(bindingContext, element.Parent?.BindingContext) ? null : bindingContext;
+    }
 
     private static void Cleanup(IVisualTreeElement parent)
     {
