@@ -73,10 +73,10 @@ public static class ServiceProviderTests
         Assert.Same(form2.Service, form1.Service);
         Assert.Same(form2.Setting, form1.ScopeObject.Setting);
 
-        // views are caller owned: the open view is not disposed with the root provider
+        // views are caller owned: the open view is disposed once by the navigator, not by the root provider
         provider.Dispose();
 
-        Assert.False(form2.IsDisposed);
+        Assert.Equal(1, form2.DisposeCount);
     }
 
     public sealed class Form1 : MockForm
@@ -98,10 +98,18 @@ public static class ServiceProviderTests
 
         public Setting Setting { get; set; }
 
+        public int DisposeCount { get; private set; }
+
         public Form2(IService service, Setting setting)
         {
             Service = service;
             Setting = setting;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            DisposeCount++;
+            base.Dispose(disposing);
         }
     }
 

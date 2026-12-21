@@ -202,6 +202,18 @@ public sealed class NavigatorActivationTests
         Assert.Equal(["Activation1Form.OnDeactivated"], recorder.Events);
     }
 
+    [Fact]
+    public static void DeactivateWhenDispose()
+    {
+        var (navigator, recorder) = CreateNavigator();
+        navigator.Forward(typeof(Activation1Form));
+        recorder.Events.Clear();
+
+        ((Navigator)navigator).Dispose();
+
+        Assert.Equal(["Activation1Form.OnDeactivated"], recorder.Events);
+    }
+
     // ------------------------------------------------------------
     // Helper
     // ------------------------------------------------------------

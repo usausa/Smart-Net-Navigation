@@ -72,6 +72,21 @@ public sealed class ScopePluginTests
     }
 
     [Fact]
+    public static void ScopeReleasedByDispose()
+    {
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+        navigator.Forward(typeof(Data2Form));
+        var data = ((Data2Form)navigator.CurrentView!).Data;
+
+        navigator.Dispose();
+
+        Assert.True(data.IsTerminated);
+        Assert.True(data.IsDisposed);
+    }
+
+    [Fact]
     public static void ScopeByRequestType()
     {
         // Arrange
