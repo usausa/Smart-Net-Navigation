@@ -32,7 +32,7 @@ public sealed partial class MainForm : Form
 
         // Config Navigator
         navigator = new NavigatorConfig()
-            .UseControlNavigationProvider(ContainerPanel)
+            .UseWindowsFormsNavigationProvider(ContainerPanel)
             .UseIdViewMapper(m => m.AutoRegister(ViewRegistry.ListViews()))
             .UseActivator(resolver)
             .AddResolverPlugin(resolver)

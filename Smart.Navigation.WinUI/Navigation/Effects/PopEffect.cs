@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Media.Animation;
 [SuppressMessage("Performance", "CA1812:Avoid uninstantiated internal classes", Justification = "Created by RegisterEffect<TEffect>().")]
 internal sealed class PopEffect : PushPopEffect
 {
+    private const int MaxZIndex = 1_000_000;
+
     public PopEffect(PushPopEffectOptions? options = null)
         : base(options)
     {
@@ -18,7 +20,7 @@ internal sealed class PopEffect : PushPopEffect
     protected override Task LeaveAsync(WinUINavigationEffectContext context)
     {
         var zIndex = context.View.ReadLocalValue(Canvas.ZIndexProperty);
-        Canvas.SetZIndex(context.View, int.MaxValue);
+        Canvas.SetZIndex(context.View, MaxZIndex);
 
         return SlideAsync(context, 0d, context.Container.ActualHeight, EasingMode.EaseIn, view =>
         {

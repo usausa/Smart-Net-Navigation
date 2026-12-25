@@ -22,8 +22,8 @@ public static class ResolverConfigExtensions
         return syntax.InScope(_ => new PageContextScope(name));
     }
 
-    [RequiresUnreferencedCode("AddNavigator uses NavigatorConfig() which relies on reflection-based plugins. Use explicit configuration for AOT-compatible setup.")]
-    [RequiresDynamicCode("AddNavigator uses NavigatorConfig() which uses dynamic delegate creation. Use explicit configuration for AOT-compatible setup.")]
+    [RequiresUnreferencedCode("Uses SmartConverter, ParameterPlugin and ScopePlugin by default; properties of views and view models may be trimmed.")]
+    [RequiresDynamicCode("Uses SmartConverter by default, which uses MakeGenericType/MakeGenericMethod at runtime.")]
     public static ResolverConfig AddNavigator(this ResolverConfig config, Action<IResolver, NavigatorConfig> action)
     {
         config.Bind<INavigator>().ToMethod(resolver =>

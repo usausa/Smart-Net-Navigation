@@ -6,8 +6,7 @@ using System.Reflection;
 using Smart.Navigation.Components;
 using Smart.Reflection;
 
-[RequiresUnreferencedCode("ParameterPlugin uses reflection to scan properties with [Parameter] attribute. This may not work with trimming.")]
-[RequiresDynamicCode("ParameterPlugin uses dynamic delegate creation which may not work in AOT environments.")]
+[RequiresUnreferencedCode("Uses reflection to find properties with [Parameter]; property metadata may be trimmed.")]
 public sealed class ParameterPlugin : PluginBase
 {
     private readonly Dictionary<Type, ParameterProperty[]> typeProperties = [];
@@ -39,10 +38,31 @@ public sealed class ParameterPlugin : PluginBase
                     (x.Attribute!.Direction & Directions.Export) != 0 ? delegateFactory.CreateGetter(x.Property, true) : null,
                     (x.Attribute!.Direction & Directions.Import) != 0 ? delegateFactory.CreateSetter(x.Property, true) : null))
                 .ToArray();
+            if (properties.Length > 1)
+            {
+                ValidateExportNames(type, properties);
+            }
+
             typeProperties[type] = properties;
         }
 
         return properties;
+    }
+
+    private static void ValidateExportNames(Type type, ParameterProperty[] properties)
+    {
+        for (var i = 1; i < properties.Length; i++)
+        {
+            for (var j = 0; j < i; j++)
+            {
+                if ((properties[i].Getter is not null) &&
+                    (properties[j].Getter is not null) &&
+                    String.Equals(properties[i].Name, properties[j].Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Parameter name is duplicated. type=[{type.FullName}], name=[{properties[i].Name}]");
+                }
+            }
+        }
     }
 
     public override void OnNavigatingFrom(IPluginContext pluginContext, INavigationContext navigationContext, object? view, object? target)

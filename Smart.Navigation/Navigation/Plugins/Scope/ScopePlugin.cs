@@ -6,8 +6,7 @@ using System.Reflection;
 using Smart.Navigation.Components;
 using Smart.Reflection;
 
-[RequiresUnreferencedCode("ScopePlugin uses reflection to scan properties with [Scope] attribute. This may not work with trimming.")]
-[RequiresDynamicCode("ScopePlugin uses dynamic delegate creation which may not work in AOT environments.")]
+[RequiresUnreferencedCode("Uses reflection to find properties with [Scope]; property metadata may be trimmed.")]
 public sealed class ScopePlugin : PluginBase
 {
     private sealed class Reference

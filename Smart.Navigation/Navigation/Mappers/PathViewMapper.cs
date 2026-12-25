@@ -1,18 +1,30 @@
 namespace Smart.Navigation.Mappers;
 
-using System.Diagnostics.CodeAnalysis;
-
-[RequiresDynamicCode("PathViewMapper uses dynamic type resolution via Assembly.GetType which is not AOT compatible. Use IdViewMapper or DirectViewMapper instead.")]
-[RequiresUnreferencedCode("PathViewMapper uses Assembly.GetType which may not work with trimming. Use IdViewMapper or DirectViewMapper instead.")]
 public sealed class PathViewMapper : IViewMapper
 {
-    private readonly Dictionary<string, ViewDescriptor> descriptors = [];
+    private sealed class PathEntry
+    {
+        public object? CurrentId { get; }
+
+        public ViewDescriptor Descriptor { get; }
+
+        public PathEntry? Next { get; }
+
+        public PathEntry(object? currentId, ViewDescriptor descriptor, PathEntry? next)
+        {
+            CurrentId = currentId;
+            Descriptor = descriptor;
+            Next = next;
+        }
+    }
+
+    private readonly Dictionary<string, PathEntry> entries = [];
 
     private readonly PathViewMapperOptions options;
 
     private readonly ITypeConstraint constraint;
 
-    private string lastPath = string.Empty;
+    private object? currentId;
 
     public PathViewMapper(PathViewMapperOptions options, ITypeConstraint constraint)
     {
@@ -22,49 +34,58 @@ public sealed class PathViewMapper : IViewMapper
 
     public ViewDescriptor FindDescriptor(object id)
     {
-        if (id is string path)
+        PathEntry? first = null;
+        if ((id is string path) && entries.TryGetValue(path, out first))
         {
-            if (descriptors.TryGetValue(path, out var descriptor))
+            for (var entry = first; entry is not null; entry = entry.Next)
             {
-                return descriptor;
-            }
-
-            var normalizePath = ResolvePath(lastPath, path);
-            if (!descriptors.TryGetValue(normalizePath, out descriptor))
-            {
-                var type = PathToType(normalizePath);
-                if (type is null)
+                if (ReferenceEquals(entry.CurrentId, currentId))
                 {
-                    throw new InvalidOperationException($"View id is invalid id. id=[{id}]");
-                }
-
-                if (!constraint.IsValidType(type))
-                {
-                    throw new InvalidOperationException($"View type is invalid type. id=[{id}], type=[{type.FullName}]");
-                }
-
-                descriptor = new ViewDescriptor(normalizePath, type);
-                descriptors[normalizePath] = descriptor;
-                if (path != normalizePath)
-                {
-                    descriptors[path] = descriptor;
+                    return entry.Descriptor;
                 }
             }
 
-            return descriptor;
+            if (PathHelper.IsAbsolute(path))
+            {
+                return first.Descriptor;
+            }
         }
 
-        throw new InvalidOperationException($"View id is invalid id type. id=[{id}]");
+        return AddEntry(id, first);
     }
 
-    private static string ResolvePath(string current, string path)
+    private ViewDescriptor AddEntry(object id, PathEntry? first)
     {
-        if (path.StartsWith(PathHelper.PathSeparatorString, StringComparison.OrdinalIgnoreCase))
+        if (id is not string path)
         {
-            return PathHelper.Normalize(path);
+            throw new InvalidOperationException($"View id is invalid id type. id=[{id}]");
         }
 
-        return PathHelper.Normalize(PathHelper.GetContainer(current) + path);
+        var absolute = PathHelper.IsAbsolute(path);
+        var normalizePath = PathHelper.Normalize(absolute ? path : PathHelper.GetContainer((string?)currentId) + path);
+        if (!entries.TryGetValue(normalizePath, out var entry))
+        {
+            var type = PathToType(normalizePath);
+            if (type is null)
+            {
+                throw new InvalidOperationException($"View id is invalid id. id=[{id}]");
+            }
+
+            if (!constraint.IsValidType(type))
+            {
+                throw new InvalidOperationException($"View type is invalid type. id=[{id}], type=[{type.FullName}]");
+            }
+
+            entry = new PathEntry(null, new ViewDescriptor(normalizePath, type), null);
+            entries[normalizePath] = entry;
+        }
+
+        if (path != normalizePath)
+        {
+            entries[path] = absolute ? entry : new PathEntry(currentId, entry.Descriptor, first);
+        }
+
+        return entry.Descriptor;
     }
 
     private Type? PathToType(string path)
@@ -75,9 +96,6 @@ public sealed class PathViewMapper : IViewMapper
 
     public void CurrentUpdated(object? id)
     {
-        if (id is not null)
-        {
-            lastPath = (string)id;
-        }
+        currentId = id;
     }
 }

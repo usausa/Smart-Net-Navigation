@@ -1,14 +1,14 @@
 namespace Smart.Navigation.Mappers;
 
-using System.Text;
-
 internal static class PathHelper
 {
     public const char PathSeparatorChar = '/';
 
     public const string PathSeparatorString = "/";
 
-    public static string GetContainer(string path)
+    public static bool IsAbsolute(string path) => (path.Length > 0) && (path[0] == PathSeparatorChar);
+
+    public static string GetContainer(string? path)
     {
         if (String.IsNullOrEmpty(path))
         {
@@ -57,14 +57,12 @@ internal static class PathHelper
             return PathSeparatorString;
         }
 
-        var sb = new StringBuilder();
-        var start = dirs[0].Length == 0 ? 1 : 0;
-        for (var i = start; i < length; i++)
+        if ((length == dirs.Length) && (dirs[0].Length == 0))
         {
-            sb.Append(PathSeparatorChar);
-            sb.Append(dirs[i]);
+            return path;
         }
 
-        return sb.ToString();
+        var normalizePath = String.Join(PathSeparatorChar, dirs, 0, length);
+        return dirs[0].Length == 0 ? normalizePath : PathSeparatorString + normalizePath;
     }
 }

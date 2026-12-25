@@ -17,7 +17,7 @@ public sealed partial class DataDetailView : AppViewBase
 
     private DataEntity entity = default!;
 
-    public override string Title => update ? "Data New" : "Data Edit";
+    public override string Title => update ? "Data Edit" : "Data New";
 
     public override bool CanGoHome => true;
 

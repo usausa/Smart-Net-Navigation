@@ -144,7 +144,9 @@
 
     // Items and sources
     "ItemsSource",
+    "ItemContainerStyle",
     "ItemTemplate",
+    "ItemsPanel",
     "SelectedItem",
     "SelectionMode",
     "HorizontalScrollBarVisibility, VerticalScrollBarVisibility",
@@ -157,6 +159,7 @@
 
     // State
     "IsEnabled",
+    "IsCheckable",
     "IsChecked",
     "IsOpen",
     "IsIndeterminate",
@@ -183,6 +186,7 @@
 
     // Appearance
     "FontFamily, FontSize, FontWeight, FontStyle",
+    "LineStackingStrategy, LineHeight",
     "Color, Background, BackgroundColor, Foreground",
     "Brush",
     "Data, Points",
@@ -235,6 +239,10 @@
   "closingBracketOnNewLine": false,
   "spaceBeforeClosingSlash": true,
   "collapseEmptyElements": "whitespace",
+
+  // Attribute values
+  "formatMarkupExtensions": true,
+  "thicknessAttributes": [ "Margin", "Padding", "BorderThickness", "ThumbnailClipMargin", "CornerRadius" ],
 
   // Comments
   "commentPadding": 1

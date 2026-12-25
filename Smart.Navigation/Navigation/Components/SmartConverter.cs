@@ -4,8 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 
 using Smart.Converter;
 
-[RequiresUnreferencedCode("SmartConverter uses IObjectConverter.Convert which relies on reflection to discover types at runtime.")]
-[RequiresDynamicCode("SmartConverter uses IObjectConverter.Convert which uses MakeGenericType/MakeGenericMethod at runtime.")]
+[RequiresUnreferencedCode("Uses ObjectConverter, which uses reflection to discover types at runtime.")]
+[RequiresDynamicCode("Uses ObjectConverter, which uses MakeGenericType/MakeGenericMethod at runtime.")]
 public sealed class SmartConverter : IConverter
 {
     private readonly IObjectConverter converter;

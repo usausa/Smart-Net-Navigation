@@ -15,7 +15,7 @@ public sealed class ForwardStrategy : IAsyncNavigationStrategy
     {
         descriptor = controller.ViewMapper.FindDescriptor(id);
 
-        return new StrategyResult(id, NavigationAttributes.None);
+        return new StrategyResult(descriptor.Id, NavigationAttributes.None);
     }
 
     public object ResolveToView(INavigationController controller)
@@ -57,7 +57,7 @@ public sealed class ForwardStrategy : IAsyncNavigationStrategy
             closeTask = controller.CloseViewAsync(controller.ViewStack[count - 2].View, parameter);
         }
 
-        await Task.WhenAll(openTask, closeTask).ConfigureAwait(true);
+        await (closeTask.IsCompletedSuccessfully ? openTask : Task.WhenAll(openTask, closeTask)).ConfigureAwait(true);
 
         if (count > 1)
         {

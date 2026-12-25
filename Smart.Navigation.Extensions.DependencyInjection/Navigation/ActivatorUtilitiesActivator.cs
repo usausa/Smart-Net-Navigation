@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Smart.Navigation.Components;
 
+[RequiresUnreferencedCode("Uses ActivatorUtilities to create types that are only known at runtime; their constructors may be trimmed.")]
 public sealed class ActivatorUtilitiesActivator : IActivator
 {
     private readonly IServiceProvider serviceProvider;
@@ -15,6 +16,5 @@ public sealed class ActivatorUtilitiesActivator : IActivator
         this.serviceProvider = serviceProvider;
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Created types are concrete view or scope object types referenced by the application. AddNavigator is annotated as not trim compatible.")]
     public object Create(Type type) => ActivatorUtilities.CreateInstance(serviceProvider, type);
 }

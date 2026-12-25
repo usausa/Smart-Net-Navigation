@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 using Smart.Navigation.Components;
 
@@ -76,19 +77,12 @@ public sealed class WindowsNavigationProvider : IAsyncNavigationProvider
         element.Visibility = Visibility.Visible;
 
         var control = Unsafe.As<Control>(view);
-        if (options.RestoreFocus)
+        if (options.RestoreFocus && ((parameter is not IInputElement focused) || !focused.Focus()))
         {
-            if (parameter is IInputElement focused)
+            if (!control.Focus())
             {
-                focused.Focus();
-            }
-            else
-            {
-                if (!control.Focus())
-                {
-                    var fs = FocusManager.GetFocusScope(control);
-                    FocusManager.SetFocusedElement(fs, control);
-                }
+                var fs = FocusManager.GetFocusScope(control);
+                FocusManager.SetFocusedElement(fs, control);
             }
         }
     }
@@ -97,7 +91,7 @@ public sealed class WindowsNavigationProvider : IAsyncNavigationProvider
     {
         var element = Unsafe.As<FrameworkElement>(view);
 
-        var parameter = options.RestoreFocus ? FocusManager.GetFocusedElement(element) : null;
+        var parameter = options.RestoreFocus ? GetFocused(element) : null;
 
         element.Visibility = Visibility.Collapsed;
 
@@ -128,45 +122,70 @@ public sealed class WindowsNavigationProvider : IAsyncNavigationProvider
 
     public async Task<object?> DeactivateViewAsync(object view, INavigationParameter parameter)
     {
+        var element = Unsafe.As<FrameworkElement>(view);
+
+        var focused = options.RestoreFocus ? GetFocused(element) : null;
+
         await PlayWithGuardAsync(view, parameter, WindowsNavigationEffectPhase.Deactivate).ConfigureAwait(true);
-        return DeactivateView(view);
+
+        element.Visibility = Visibility.Collapsed;
+
+        return focused;
     }
 
     private async Task PlayWithGuardAsync(object view, INavigationParameter parameter, WindowsNavigationEffectPhase phase)
     {
-        var element = Unsafe.As<FrameworkElement>(view);
-
-        element.IsHitTestVisible = false;
-        try
-        {
-            await EffectAsync(element, parameter, phase).ConfigureAwait(true);
-        }
-        finally
-        {
-            element.IsHitTestVisible = true;
-        }
-    }
-
-    private Task EffectAsync(FrameworkElement element, INavigationParameter parameter, WindowsNavigationEffectPhase phase)
-    {
         var key = parameter.Effect;
         if ((key is null) || !effects.TryGetValue(key, out var effect))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var container = resolver.Container;
         if (container is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return effect.EffectAsync(new WindowsNavigationEffectContext
+        var element = Unsafe.As<FrameworkElement>(view);
+
+        element.SetCurrentValue(UIElement.IsHitTestVisibleProperty, false);
+        try
         {
-            Container = container,
-            View = element,
-            Phase = phase,
-            Parameter = parameter
-        });
+            await effect.EffectAsync(new WindowsNavigationEffectContext
+            {
+                Container = container,
+                View = element,
+                Phase = phase,
+                Parameter = parameter
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            element.InvalidateProperty(UIElement.IsHitTestVisibleProperty);
+        }
+    }
+
+    // ------------------------------------------------------------
+    // Helper
+    // ------------------------------------------------------------
+
+    private static IInputElement? GetFocused(FrameworkElement parent)
+    {
+        var focused = FocusManager.GetFocusedElement(FocusManager.GetFocusScope(parent));
+        for (var current = focused as DependencyObject; current is not null; current = GetParent(current))
+        {
+            if (ReferenceEquals(current, parent))
+            {
+                return focused;
+            }
+        }
+
+        return null;
+    }
+
+    private static DependencyObject? GetParent(DependencyObject element)
+    {
+        return (element is Visual ? VisualTreeHelper.GetParent(element) : null) ?? LogicalTreeHelper.GetParent(element);
     }
 }

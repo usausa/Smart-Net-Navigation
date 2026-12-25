@@ -73,6 +73,72 @@ public sealed class PathViewMapperTests
     }
 
     [Fact]
+    public static void UsePathViewMapperSameRelativePathFromOtherView()
+    {
+        // Arrange
+#pragma warning disable CA2000
+        var navigator = CreateNavigator();
+#pragma warning restore CA2000
+
+        // Act & Assert
+        navigator.Forward("/Children/Child2");
+
+        navigator.Forward("Child1");
+        Assert.Equal(typeof(Child1Form), navigator.CurrentView!.GetType());
+
+        navigator.Forward("../AnotherChildren/Child1");
+        Assert.Equal(typeof(Views.AnotherChildren.Child1Form), navigator.CurrentView.GetType());
+
+        navigator.Forward("Child1");
+        Assert.Equal(typeof(Views.AnotherChildren.Child1Form), navigator.CurrentView.GetType());
+
+        navigator.Forward("/Children/Child2");
+
+        navigator.Forward("Child1");
+        Assert.Equal(typeof(Child1Form), navigator.CurrentView.GetType());
+    }
+
+    [Fact]
+    public static void UsePathViewMapperRelativePathAfterExit()
+    {
+        // Arrange
+#pragma warning disable CA2000
+        var navigator = CreateNavigator();
+#pragma warning restore CA2000
+
+        // Act & Assert
+        navigator.Forward("Parent1");
+        Assert.Equal(typeof(Parent1Form), navigator.CurrentView!.GetType());
+
+        navigator.Forward("/Children/Child1");
+        navigator.Exit();
+
+        navigator.Forward("Parent1");
+        Assert.Equal(typeof(Parent1Form), navigator.CurrentView.GetType());
+    }
+
+    [Fact]
+    public static void UsePathViewMapperContextIdIsNormalized()
+    {
+        // Arrange
+#pragma warning disable CA2000
+        var navigator = CreateNavigator();
+#pragma warning restore CA2000
+
+        var contexts = new List<INavigationContext>();
+        navigator.Navigated += (_, args) => contexts.Add(args.Context);
+
+        // Act
+        navigator.Forward("Parent1");
+        navigator.Push("Children/./Child1");
+        navigator.PopAndForward("Child2", 1);
+
+        // Assert
+        Assert.Equal(["/Parent1", "/Children/Child1", "/Children/Child2"], contexts.Select(static x => x.ToId));
+        Assert.Equal([null, "/Parent1", "/Children/Child1"], contexts.Select(static x => x.FromId));
+    }
+
+    [Fact]
     public static void Cached()
     {
         // Arrange
@@ -134,6 +200,20 @@ public sealed class PathViewMapperTests
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => navigator.Forward("/NotExists"));
+    }
+
+    [Fact]
+    public static void UsePathViewMapperFailedRelativePathFromOtherView()
+    {
+        // Arrange
+#pragma warning disable CA2000
+        var navigator = CreateNavigator();
+#pragma warning restore CA2000
+
+        navigator.Forward("Children/Child1");
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => navigator.Forward("Children/Child1"));
     }
 
     [Fact]

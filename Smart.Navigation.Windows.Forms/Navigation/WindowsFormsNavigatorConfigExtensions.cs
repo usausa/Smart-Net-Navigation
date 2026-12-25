@@ -6,12 +6,12 @@ using Smart.Navigation.Mappers;
 
 public static class WindowsFormsNavigatorConfigExtensions
 {
-    public static NavigatorConfig UseControlNavigationProvider(this NavigatorConfig config, Control container)
+    public static NavigatorConfig UseWindowsFormsNavigationProvider(this NavigatorConfig config, Control container)
     {
-        return config.UseControlNavigationProvider(container, static _ => { });
+        return config.UseWindowsFormsNavigationProvider(container, static _ => { });
     }
 
-    public static NavigatorConfig UseControlNavigationProvider(this NavigatorConfig config, Control container, Action<WindowsFormsNavigationProviderOptions> setupAction)
+    public static NavigatorConfig UseWindowsFormsNavigationProvider(this NavigatorConfig config, Control container, Action<WindowsFormsNavigationProviderOptions> setupAction)
     {
         var options = new WindowsFormsNavigationProviderOptions();
         setupAction(options);

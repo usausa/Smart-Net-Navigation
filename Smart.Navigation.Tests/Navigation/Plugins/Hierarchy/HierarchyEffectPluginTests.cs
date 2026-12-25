@@ -325,6 +325,107 @@ public sealed class HierarchyEffectPluginTests
     }
 
     // ------------------------------------------------------------
+    // Reuse
+    // ------------------------------------------------------------
+
+    [Fact]
+    public static async Task ReusedParameterIsResolvedEachTime()
+    {
+        // Arrange
+        var recorder = new EventRecorder();
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(new MockAsyncFormNavigationProvider(recorder))
+            .AddHierarchyEffectPlugin()
+            .ToNavigator();
+
+        var parameter = new NavigationParameter();
+
+        await navigator.ForwardAsync(typeof(Level1Form));
+
+        // Act: level 1 -> 2
+        recorder.Events.Clear();
+        await navigator.ForwardAsync(typeof(Level2Form), parameter);
+
+        // Assert
+        Assert.Equal("Open:Level2Form:Forward", recorder.Events[0]);
+
+        // Act: level 2 -> 1
+        recorder.Events.Clear();
+        await navigator.ForwardAsync(typeof(Level1Form), parameter);
+
+        // Assert
+        Assert.Equal("Open:Level1Form:Back", recorder.Events[0]);
+
+        // Act: level 1 -> 1 (same level)
+        recorder.Events.Clear();
+        await navigator.ForwardAsync(typeof(AnotherLevel1Form), parameter);
+
+        // Assert
+        Assert.Equal("Open:AnotherLevel1Form:", recorder.Events[0]);
+    }
+
+    [Fact]
+    public static async Task ReceivedParameterIsResolvedEachTime()
+    {
+        // Arrange
+        var recorder = new EventRecorder();
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(new MockAsyncFormNavigationProvider(recorder))
+            .AddHierarchyEffectPlugin()
+            .ToNavigator();
+
+        var context = new Holder<INavigationContext>();
+        navigator.Navigated += (_, args) => { context.Value = args.Context; };
+
+        await navigator.ForwardAsync(typeof(Level1Form));
+        await navigator.ForwardAsync(typeof(Level2Form));
+
+        // Act: level 2 -> 1 with the parameter received by level 2
+        recorder.Events.Clear();
+        await navigator.ForwardAsync(typeof(Level1Form), context.Value.Parameter);
+
+        // Assert
+        Assert.Equal("Open:Level1Form:Back", recorder.Events[0]);
+    }
+
+    [Fact]
+    public static void ReusedParameterIsResolvedEachTimeOnSync()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .AddHierarchyEffectPlugin()
+            .ToNavigator();
+
+        var context = new Holder<INavigationContext>();
+        navigator.Navigated += (_, args) => { context.Value = args.Context; };
+
+        var parameter = new NavigationParameter();
+
+        navigator.Forward(typeof(Level1Form));
+
+        // Act: level 1 -> 2
+        navigator.Forward(typeof(Level2Form), parameter);
+
+        // Assert
+        Assert.Equal("Forward", context.Value.Parameter.Effect);
+
+        // Act: level 2 -> 1
+        navigator.Forward(typeof(Level1Form), parameter);
+
+        // Assert
+        Assert.Equal("Back", context.Value.Parameter.Effect);
+
+        // Act: level 1 -> 1 (same level)
+        navigator.Forward(typeof(AnotherLevel1Form), parameter);
+
+        // Assert
+        Assert.Null(context.Value.Parameter.Effect);
+    }
+
+    // ------------------------------------------------------------
     // Sync
     // ------------------------------------------------------------
 
@@ -354,60 +455,6 @@ public sealed class HierarchyEffectPluginTests
     // ------------------------------------------------------------
     // Mock
     // ------------------------------------------------------------
-
-    public sealed class MockAsyncFormNavigationProvider : IAsyncNavigationProvider
-    {
-        private readonly MockFormNavigationProvider provider = new();
-
-        private readonly EventRecorder recorder;
-
-        public MockAsyncFormNavigationProvider(EventRecorder recorder)
-        {
-            this.recorder = recorder;
-        }
-
-        public object ResolveTarget(object view) => provider.ResolveTarget(view);
-
-        public void OpenView(object view) => provider.OpenView(view);
-
-        public void CloseView(object view) => provider.CloseView(view);
-
-        public void ActivateView(object view, object? parameter) => provider.ActivateView(view, parameter);
-
-        public object? DeactivateView(object view) => provider.DeactivateView(view);
-
-        public Task OpenViewAsync(object view, INavigationParameter parameter)
-        {
-            Record("Open", view, parameter);
-            OpenView(view);
-            return Task.CompletedTask;
-        }
-
-        public Task CloseViewAsync(object view, INavigationParameter parameter)
-        {
-            Record("Close", view, parameter);
-            CloseView(view);
-            return Task.CompletedTask;
-        }
-
-        public Task ActivateViewAsync(object view, object? state, INavigationParameter parameter)
-        {
-            Record("Activate", view, parameter);
-            ActivateView(view, state);
-            return Task.CompletedTask;
-        }
-
-        public Task<object?> DeactivateViewAsync(object view, INavigationParameter parameter)
-        {
-            Record("Deactivate", view, parameter);
-            return Task.FromResult(DeactivateView(view));
-        }
-
-        private void Record(string phase, object view, INavigationParameter parameter)
-        {
-            recorder.Events.Add($"{phase}:{view.GetType().Name}:{parameter.Effect}");
-        }
-    }
 
     public enum ViewId
     {

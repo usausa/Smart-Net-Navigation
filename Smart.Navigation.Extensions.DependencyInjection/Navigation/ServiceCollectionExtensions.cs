@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 public static class ServiceCollectionExtensions
 {
-    [RequiresUnreferencedCode("AddNavigator uses NavigatorConfig() which relies on reflection-based plugins. Use explicit configuration for AOT-compatible setup.")]
-    [RequiresDynamicCode("AddNavigator uses NavigatorConfig() which uses dynamic delegate creation. Use explicit configuration for AOT-compatible setup.")]
+    [RequiresUnreferencedCode("Uses SmartConverter, ParameterPlugin and ScopePlugin by default; properties of views and view models may be trimmed.")]
+    [RequiresDynamicCode("Uses SmartConverter by default, which uses MakeGenericType/MakeGenericMethod at runtime.")]
     public static IServiceCollection AddNavigator(this IServiceCollection service, Action<IServiceProvider, NavigatorConfig> action)
     {
         service.AddSingleton<INavigator>(p =>

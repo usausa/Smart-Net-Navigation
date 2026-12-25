@@ -1,27 +1,18 @@
 namespace Smart.Navigation.Strategies;
 
-public sealed class GroupPushStrategy : INavigationStrategy
+public sealed class GroupPushStrategy : IAsyncNavigationStrategy
 {
     private readonly object id;
 
     private ViewDescriptor descriptor = default!;
 
-    private List<int>? groups;
+    private object groupId = default!;
 
-    private bool exist;
+    private bool reorder;
 
     private ViewStackInfo? activateStackInfo;
 
     private ViewStackInfo? deactivateStackInfo;
-
-    private List<int> PreparedGroups
-    {
-        get
-        {
-            groups ??= [];
-            return groups;
-        }
-    }
 
     public GroupPushStrategy(object id)
     {
@@ -38,100 +29,147 @@ public sealed class GroupPushStrategy : INavigationStrategy
             throw new InvalidOperationException($"View is not grouped. id=[{id}]");
         }
 
-        var current = -1;
-        for (var i = 0; i < controller.ViewStack.Count; i++)
-        {
-            var groupOfStack = GroupAttributeCache.Resolve(controller.ViewStack[i].Descriptor.Type);
-            if ((groupOfStack is not null) && Equals(group.Id, groupOfStack.Id))
-            {
-                PreparedGroups.Add(i);
+        groupId = group.Id;
 
-                if (Equals(controller.ViewStack[i].Descriptor.Id, id))
-                {
-                    current = i;
-                }
+        var stack = controller.ViewStack;
+        var exist = false;
+        ViewStackInfo? groupStackInfo = null;
+        foreach (var stackInfo in stack)
+        {
+            if (IsGrouped(stackInfo))
+            {
+                groupStackInfo = stackInfo;
+                exist |= Equals(stackInfo.Descriptor.Id, descriptor.Id);
+            }
+            else if (groupStackInfo is not null)
+            {
+                reorder = true;
             }
         }
 
+        if (stack.Count > 0)
+        {
+            deactivateStackInfo = stack[^1];
+        }
+
         // exist ?
-        if (current != -1)
+        if (exist)
         {
             // and last ?
-            if (controller.ViewStack.Count - 1 == current)
+            if (ReferenceEquals(groupStackInfo, deactivateStackInfo))
             {
                 return null;
             }
 
-            // Deactivate top & Active current
-            exist = true;
-            deactivateStackInfo = controller.ViewStack[^1];
-            activateStackInfo = controller.ViewStack[PreparedGroups[^1]];
-
+            // Deactivate top & Active group
+            activateStackInfo = groupStackInfo!;
             return new StrategyResult(activateStackInfo.Descriptor.Id, NavigationAttributes.Restore);
         }
 
-        if (controller.ViewStack.Count > 0)
-        {
-            deactivateStackInfo = controller.ViewStack[^1];
-        }
+        return new StrategyResult(descriptor.Id, NavigationAttributes.Stacked);
+    }
 
-        return new StrategyResult(id, NavigationAttributes.Stacked);
+    private bool IsGrouped(ViewStackInfo stackInfo)
+    {
+        return Equals(groupId, GroupAttributeCache.Resolve(stackInfo.Descriptor.Type)?.Id);
     }
 
     public object ResolveToView(INavigationController controller)
     {
-        if (!exist)
-        {
-            return controller.CreateView(descriptor.Type);
-        }
-
-        return controller.ViewStack[PreparedGroups[^1]].View;
+        return activateStackInfo is null ? controller.CreateView(descriptor.Type) : activateStackInfo.View;
     }
 
     public void UpdateStack(INavigationController controller, object toView)
     {
-        // Stack new
-        if (!exist)
+        if (activateStackInfo is null)
         {
+            // Stack new
             controller.ViewStack.Add(new ViewStackInfo(descriptor, toView));
 
             controller.OpenView(toView);
+
+            ReplaceStack(controller.ViewStack);
+
+            // Deactivate old
+            deactivateStackInfo?.RestoreParameter = controller.DeactivateView(deactivateStackInfo.View);
         }
-
-        // Replace stack
-        if (groups is not null)
+        else
         {
-            var count = controller.ViewStack.Count - (exist ? 0 : 1);
+            ReplaceStack(controller.ViewStack);
 
-            var temp = new ViewStackInfo[count];
-            controller.ViewStack.CopyTo(0, temp, 0, count);
+            // Deactivate old
+            deactivateStackInfo!.RestoreParameter = controller.DeactivateView(deactivateStackInfo.View);
 
-            var index = 0;
-            for (var i = 0; i < count - groups.Count; i++)
-            {
-                while ((index < groups.Count) && (groups[index] <= index + i))
-                {
-                    index++;
-                }
-
-                controller.ViewStack[i] = temp[index + i];
-            }
-
-            var offset = count - groups.Count;
-            for (var i = 0; i < groups.Count; i++)
-            {
-                controller.ViewStack[offset + i] = temp[groups[i]];
-            }
-        }
-
-        // Activate restored
-        if (activateStackInfo is not null)
-        {
+            // Activate restored
             controller.ActivateView(activateStackInfo.View, activateStackInfo.RestoreParameter);
             activateStackInfo.RestoreParameter = null;
         }
+    }
 
-        // Deactivate old
-        deactivateStackInfo?.RestoreParameter = controller.DeactivateView(deactivateStackInfo.View);
+    public async Task UpdateStackAsync(IAsyncNavigationController controller, object toView, INavigationParameter parameter)
+    {
+        Task showTask;
+        Task<object?>? deactivateTask;
+        if (activateStackInfo is null)
+        {
+            // Stack new
+            controller.ViewStack.Add(new ViewStackInfo(descriptor, toView));
+
+            showTask = controller.OpenViewAsync(toView, parameter);
+
+            ReplaceStack(controller.ViewStack);
+
+            // Deactivate old
+            deactivateTask = deactivateStackInfo is null ? null : controller.DeactivateViewAsync(deactivateStackInfo.View, parameter);
+        }
+        else
+        {
+            ReplaceStack(controller.ViewStack);
+
+            // Deactivate old
+            deactivateTask = controller.DeactivateViewAsync(deactivateStackInfo!.View, parameter);
+
+            // Activate restored
+            showTask = controller.ActivateViewAsync(activateStackInfo.View, activateStackInfo.RestoreParameter, parameter);
+            activateStackInfo.RestoreParameter = null;
+        }
+
+        if (deactivateTask is null)
+        {
+            await showTask.ConfigureAwait(true);
+        }
+        else
+        {
+            if (!showTask.IsCompletedSuccessfully)
+            {
+                await Task.WhenAll(showTask, deactivateTask).ConfigureAwait(true);
+            }
+
+            deactivateStackInfo!.RestoreParameter = await deactivateTask.ConfigureAwait(true);
+        }
+    }
+
+    private void ReplaceStack(List<ViewStackInfo> stack)
+    {
+        if (!reorder)
+        {
+            return;
+        }
+
+        // Replace stack
+        var index = 0;
+        for (var count = stack.Count; count > 0; count--)
+        {
+            var stackInfo = stack[index];
+            if (IsGrouped(stackInfo))
+            {
+                stack.RemoveAt(index);
+                stack.Add(stackInfo);
+            }
+            else
+            {
+                index++;
+            }
+        }
     }
 }

@@ -48,6 +48,8 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
 
     private readonly IPlugin[] plugins;
 
+    private object? unopenedView;
+
     // ------------------------------------------------------------
     // Property
     // ------------------------------------------------------------
@@ -62,7 +64,7 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
 
     public object? CurrentView => CurrentStack?.View;
 
-    public object? CurrentTarget => CurrentStack?.View.MapOrDefault(provider.ResolveTarget);
+    public object? CurrentTarget => CurrentStack is { } stack ? provider.ResolveTarget(stack.View) : null;
 
     public bool Executing { get; private set; }
 
@@ -113,24 +115,38 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
     // Navigation
     // ------------------------------------------------------------
 
-    public void Exit()
+    public bool Exit()
     {
+        if (Executing)
+        {
+            return false;
+        }
+
         CloseAllViews();
 
         viewMapper.CurrentUpdated(null);
 
         NotifyCurrentChanged();
         Exited?.Invoke(this, EventArgs.Empty);
+
+        return true;
     }
 
     bool INavigator.Navigate(INavigationStrategy strategy, INavigationParameter? parameter)
     {
+        if (Executing)
+        {
+            return false;
+        }
+
         var controller = new Controller(this);
         var result = strategy.Initialize(controller);
         if (result is null)
         {
             return false;
         }
+
+        (parameter as NavigationParameter)?.ClearPreparedEffect();
 
         var workingParameter = parameter ?? new NavigationParameter();
         var navigationContext = new NavigationContext(CurrentViewId, result.ToId, result.Attribute, workingParameter);
@@ -144,16 +160,7 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             }
         }
 
-        if (!ConfirmNavigation(navigationContext))
-        {
-            return false;
-        }
-
-        if (Executing)
-        {
-            throw new InvalidOperationException("Navigator is already executing.");
-        }
-
+        var confirmed = false;
         object? activatedTarget = null;
         try
         {
@@ -161,12 +168,18 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             ExecutingChanged?.Invoke(this, EventArgs.Empty);
             PropertyChanged?.Invoke(this, ExecutingEventArgs);
 
-            (CurrentTarget as INavigationLifecycleSupport)?.OnDeactivated();
-
-            controller.PluginContext = pluginContext;
+            confirmed = ConfirmNavigation(navigationContext, CurrentTarget);
+            if (!confirmed)
+            {
+                return false;
+            }
 
             var fromView = CurrentView;
             var fromTarget = CurrentTarget;
+
+            (fromTarget as INavigationLifecycleSupport)?.OnDeactivated();
+
+            controller.PluginContext = pluginContext;
 
             var toView = strategy.ResolveToView(controller);
             var toTarget = provider.ResolveTarget(toView);
@@ -200,9 +213,12 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
 
             // Update stack
             strategy.UpdateStack(controller, toView);
+            unopenedView = null;
 
             // Update view mapper
             viewMapper.CurrentUpdated(CurrentViewId);
+
+            NotifyCurrentChanged();
 
             // Process navigated
             foreach (var plugin in plugins)
@@ -213,19 +229,11 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             (toTarget as INavigationEventSupport)?.OnNavigatedTo(navigationContext);
 
             // End post process
-            NotifyCurrentChanged();
             Navigated?.Invoke(this, args);
         }
         finally
         {
-            Executing = false;
-            if (!ReferenceEquals(activatedTarget, CurrentTarget))
-            {
-                (activatedTarget as INavigationLifecycleSupport)?.OnDeactivated();
-                (CurrentTarget as INavigationLifecycleSupport)?.OnActivated();
-            }
-            ExecutingChanged?.Invoke(this, EventArgs.Empty);
-            PropertyChanged?.Invoke(this, ExecutingEventArgs);
+            EndNavigation(controller, confirmed ? activatedTarget : CurrentTarget);
         }
 
         return true;
@@ -233,12 +241,19 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
 
     async Task<bool> INavigator.NavigateAsync(INavigationStrategy strategy, INavigationParameter? parameter)
     {
+        if (Executing)
+        {
+            return false;
+        }
+
         var controller = new Controller(this);
         var result = strategy.Initialize(controller);
         if (result is null)
         {
             return false;
         }
+
+        (parameter as NavigationParameter)?.ClearPreparedEffect();
 
         var workingParameter = parameter ?? new NavigationParameter();
         var navigationContext = new NavigationContext(CurrentViewId, result.ToId, result.Attribute, workingParameter);
@@ -252,17 +267,7 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             }
         }
 
-        var confirmResult = await ConfirmNavigationAsync(navigationContext).ConfigureAwait(true);
-        if (!confirmResult)
-        {
-            return false;
-        }
-
-        if (Executing)
-        {
-            throw new InvalidOperationException("Navigator is already executing.");
-        }
-
+        var confirmed = false;
         object? activatedTarget = null;
         try
         {
@@ -270,12 +275,18 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             ExecutingChanged?.Invoke(this, EventArgs.Empty);
             PropertyChanged?.Invoke(this, ExecutingEventArgs);
 
-            (CurrentTarget as INavigationLifecycleSupport)?.OnDeactivated();
-
-            controller.PluginContext = pluginContext;
+            confirmed = await ConfirmNavigationAsync(navigationContext, CurrentTarget).ConfigureAwait(true);
+            if (!confirmed)
+            {
+                return false;
+            }
 
             var fromView = CurrentView;
             var fromTarget = CurrentTarget;
+
+            (fromTarget as INavigationLifecycleSupport)?.OnDeactivated();
+
+            controller.PluginContext = pluginContext;
 
             var toView = strategy.ResolveToView(controller);
             var toTarget = provider.ResolveTarget(toView);
@@ -325,9 +336,12 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             {
                 strategy.UpdateStack(controller, toView);
             }
+            unopenedView = null;
 
             // Update view mapper
             viewMapper.CurrentUpdated(CurrentViewId);
+
+            NotifyCurrentChanged();
 
             // Process navigated
             foreach (var plugin in plugins)
@@ -342,19 +356,11 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             }
 
             // End post process
-            NotifyCurrentChanged();
             Navigated?.Invoke(this, args);
         }
         finally
         {
-            Executing = false;
-            if (!ReferenceEquals(activatedTarget, CurrentTarget))
-            {
-                (activatedTarget as INavigationLifecycleSupport)?.OnDeactivated();
-                (CurrentTarget as INavigationLifecycleSupport)?.OnActivated();
-            }
-            ExecutingChanged?.Invoke(this, EventArgs.Empty);
-            PropertyChanged?.Invoke(this, ExecutingEventArgs);
+            EndNavigation(controller, confirmed ? activatedTarget : CurrentTarget);
         }
 
         return true;
@@ -363,6 +369,37 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
     // ------------------------------------------------------------
     // Helper
     // ------------------------------------------------------------
+
+    private void EndNavigation(Controller controller, object? activatedTarget)
+    {
+        Executing = false;
+
+        try
+        {
+            var closeView = unopenedView;
+            unopenedView = null;
+            if ((closeView is not null) && ReferenceEquals(closeView, CurrentView))
+            {
+                viewStack.RemoveAt(viewStack.Count - 1);
+            }
+
+            if (!ReferenceEquals(activatedTarget, CurrentTarget))
+            {
+                (activatedTarget as INavigationLifecycleSupport)?.OnDeactivated();
+                (CurrentTarget as INavigationLifecycleSupport)?.OnActivated();
+            }
+
+            if (closeView is not null)
+            {
+                controller.CloseView(closeView);
+            }
+        }
+        finally
+        {
+            ExecutingChanged?.Invoke(this, EventArgs.Empty);
+            PropertyChanged?.Invoke(this, ExecutingEventArgs);
+        }
+    }
 
     private void CloseAllViews()
     {
@@ -385,12 +422,17 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
         viewStack.Clear();
     }
 
-    private bool ConfirmNavigation(NavigationContext context)
+    private bool ConfirmNavigation(NavigationContext context, object? currentTarget)
     {
-        return ConfirmNavigation(context, CurrentTarget);
+        if ((currentTarget is IConfirmRequestAsync) && (currentTarget is not IConfirmRequest))
+        {
+            throw new InvalidOperationException($"Asynchronous confirm requires asynchronous navigation. type=[{currentTarget.GetType().FullName}]");
+        }
+
+        return ConfirmNavigationCore(context, currentTarget);
     }
 
-    private bool ConfirmNavigation(NavigationContext context, object? currentTarget)
+    private bool ConfirmNavigationCore(NavigationContext context, object? currentTarget)
     {
         if (currentTarget is IConfirmRequest confirm)
         {
@@ -415,9 +457,8 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
         return true;
     }
 
-    private async Task<bool> ConfirmNavigationAsync(NavigationContext context)
+    private async Task<bool> ConfirmNavigationAsync(NavigationContext context, object? currentTarget)
     {
-        var currentTarget = CurrentTarget;
         if (currentTarget is IConfirmRequestAsync confirm)
         {
             var canNavigate = await confirm.CanNavigateAsync(context).ConfigureAwait(true);
@@ -427,7 +468,7 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
             }
         }
 
-        return ConfirmNavigation(context, currentTarget);
+        return ConfirmNavigationCore(context, currentTarget);
     }
 
     // ------------------------------------------------------------
@@ -465,12 +506,14 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
                 plugin.OnCreate(PluginContext, view, target);
             }
 
+            navigator.unopenedView = view;
             return view;
         }
 
         public void OpenView(object view)
         {
             navigator.provider.OpenView(view);
+            navigator.unopenedView = null;
         }
 
         public void CloseView(object view)
@@ -497,7 +540,9 @@ public sealed class Navigator : DisposableObject, INavigator, INavigatorComponen
 
         public Task OpenViewAsync(object view, INavigationParameter parameter)
         {
-            return ((IAsyncNavigationProvider)navigator.provider).OpenViewAsync(view, parameter);
+            var task = ((IAsyncNavigationProvider)navigator.provider).OpenViewAsync(view, parameter);
+            navigator.unopenedView = null;
+            return task;
         }
 
         public Task CloseViewAsync(object view, INavigationParameter parameter)

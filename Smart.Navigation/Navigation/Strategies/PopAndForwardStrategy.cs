@@ -39,7 +39,7 @@ public sealed class PopAndForwardStrategy : IAsyncNavigationStrategy
 
         descriptor = controller.ViewMapper.FindDescriptor(id);
 
-        return new StrategyResult(id, NavigationAttributes.None);
+        return new StrategyResult(descriptor.Id, NavigationAttributes.None);
     }
 
     public object ResolveToView(INavigationController controller)
@@ -72,13 +72,20 @@ public sealed class PopAndForwardStrategy : IAsyncNavigationStrategy
         var openTask = controller.OpenViewAsync(toView, parameter);
 
         // Remove old
-        var closeTasks = new Task[level + 1];
+        Task[]? tasks = null;
         for (var i = 0; i <= level; i++)
         {
-            closeTasks[i] = controller.CloseViewAsync(controller.ViewStack[count - 2 - i].View, parameter);
+            var closeTask = controller.CloseViewAsync(controller.ViewStack[count - 2 - i].View, parameter);
+            if ((tasks is null) && !closeTask.IsCompletedSuccessfully)
+            {
+                tasks = new Task[level - i + 2];
+                tasks[0] = openTask;
+            }
+
+            tasks?[^(level - i + 1)] = closeTask;
         }
 
-        await Task.WhenAll([openTask, .. closeTasks]).ConfigureAwait(true);
+        await (tasks is null ? openTask : Task.WhenAll(tasks)).ConfigureAwait(true);
 
         controller.ViewStack.RemoveRange(count - level - 2, level + 1);
     }

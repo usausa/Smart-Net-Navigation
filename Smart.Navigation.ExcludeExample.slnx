@@ -17,7 +17,12 @@
     <Project Path="Smart.Navigation.Strategies.GroupSupport/Smart.Navigation.Strategies.GroupSupport.csproj" />
   </Folder>
   <Folder Name="/Navigation/Tests/">
+    <Project Path="Smart.Navigation.Avalonia.Tests/Smart.Navigation.Avalonia.Tests.csproj" />
     <Project Path="Smart.Navigation.Generator.Tests/Smart.Navigation.Generator.Tests.csproj" />
+    <Project Path="Smart.Navigation.Maui.Tests/Smart.Navigation.Maui.Tests.csproj" />
     <Project Path="Smart.Navigation.Tests/Smart.Navigation.Tests.csproj" />
+    <Project Path="Smart.Navigation.WinUI.Tests/Smart.Navigation.WinUI.Tests.csproj" />
+    <Project Path="Smart.Navigation.Windows.Forms.Tests/Smart.Navigation.Windows.Forms.Tests.csproj" />
+    <Project Path="Smart.Navigation.Windows.Tests/Smart.Navigation.Windows.Tests.csproj" />
   </Folder>
 </Solution>

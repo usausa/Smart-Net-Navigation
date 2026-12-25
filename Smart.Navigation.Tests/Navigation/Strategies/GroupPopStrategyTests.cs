@@ -22,6 +22,7 @@ public sealed class GroupPopStrategyTests
         // Act
         navigator.Forward(typeof(Form1));
         var form1 = (Form1)navigator.CurrentView!;
+        form1.Focused = "text1";
 
         navigator.GroupPush(typeof(FormA1));
         var formA1 = (FormA1)navigator.CurrentView!;
@@ -35,6 +36,7 @@ public sealed class GroupPopStrategyTests
         Assert.Equal(1, navigator.StackedCount);
         Assert.Same(form1, navigator.CurrentView);
         Assert.True(form1.IsVisible);
+        Assert.Equal("text1", form1.Focused);
         Assert.False(formA1.IsOpen);
         Assert.False(formA2.IsOpen);
 
@@ -90,6 +92,96 @@ public sealed class GroupPopStrategyTests
 
         // Act & Assert
         Assert.False(navigator.GroupPop(true));
+    }
+
+    [Fact]
+    public static void GroupPopClosesWholeGroup()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(Form1));
+        var form1 = (Form1)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormA1));
+        var formA1 = (FormA1)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormA2));
+        var formA2 = (FormA2)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormA3));
+        var formA3 = (FormA3)navigator.CurrentView!;
+
+        navigator.GroupPop();
+
+        // Assert
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.Same(form1, navigator.CurrentView);
+        Assert.True(form1.IsVisible);
+        Assert.False(formA1.IsOpen);
+        Assert.False(formA2.IsOpen);
+        Assert.False(formA3.IsOpen);
+    }
+
+    [Fact]
+    public static void GroupPopLeaveLastClosesOthersOfGroup()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(Form1));
+
+        navigator.GroupPush(typeof(FormA1));
+        var formA1 = (FormA1)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormA2));
+        var formA2 = (FormA2)navigator.CurrentView!;
+
+        navigator.GroupPush(typeof(FormA3));
+        var formA3 = (FormA3)navigator.CurrentView!;
+
+        navigator.GroupPop(true);
+
+        // Assert
+        Assert.Equal(2, navigator.StackedCount);
+        Assert.Same(formA1, navigator.CurrentView);
+        Assert.True(formA1.IsVisible);
+        Assert.False(formA2.IsOpen);
+        Assert.False(formA3.IsOpen);
+    }
+
+    [Fact]
+    public static void GroupPopKeepsViewsUnderGroup()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(FormA1));
+        var formA1 = (FormA1)navigator.CurrentView!;
+
+        navigator.Push(typeof(Form1));
+        var form1 = (Form1)navigator.CurrentView!;
+
+        navigator.Push(typeof(FormA2));
+        var formA2 = (FormA2)navigator.CurrentView!;
+
+        navigator.GroupPop();
+
+        // Assert
+        Assert.Equal(2, navigator.StackedCount);
+        Assert.Same(form1, navigator.CurrentView);
+        Assert.True(form1.IsVisible);
+        Assert.True(formA1.IsOpen);
+        Assert.False(formA2.IsOpen);
     }
 
     [Fact]
@@ -222,6 +314,135 @@ public sealed class GroupPopStrategyTests
         Assert.Equal("test", context.Value.Parameter.GetValue<string>());
     }
 
+    [Fact]
+    public static async Task GroupPopAsyncPlaysEffect()
+    {
+        // Arrange
+        var recorder = new EventRecorder();
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(new MockAsyncFormNavigationProvider(recorder))
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        var form1 = (Form1)navigator.CurrentView!;
+        form1.Focused = "text1";
+
+        await navigator.GroupPushAsync(typeof(FormA1));
+        await navigator.GroupPushAsync(typeof(FormA2));
+
+        // Act
+        recorder.Events.Clear();
+        await navigator.GroupPopAsync(new NavigationParameter().WithEffect("Fade"));
+
+        // Assert
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.Equal("text1", form1.Focused);
+        Assert.Equal(["Activate:Form1:Fade", "Close:FormA1:Fade", "Close:FormA2:Fade"], recorder.Events);
+    }
+
+    [Theory]
+    [InlineData("Activate:Form1")]
+    [InlineData("Close:FormA1")]
+    [InlineData("Close:FormA2")]
+    public static async Task GroupPopAsyncWaitsEffect(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.GroupPushAsync(typeof(FormA1));
+        await navigator.GroupPushAsync(typeof(FormA2));
+
+        // Act
+        var source = new TaskCompletionSource();
+        provider.WaitingEffects[effect] = source;
+        var task = navigator.GroupPopAsync();
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        source.SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Activate:Form1")]
+    [InlineData("Close:FormA1")]
+    [InlineData("Close:FormA2")]
+    public static async Task GroupPopAsyncWaitsAllEffects(string lastEffect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.GroupPushAsync(typeof(FormA1));
+        await navigator.GroupPushAsync(typeof(FormA2));
+
+        provider.WaitingEffects["Activate:Form1"] = new TaskCompletionSource();
+        provider.WaitingEffects["Close:FormA1"] = new TaskCompletionSource();
+        provider.WaitingEffects["Close:FormA2"] = new TaskCompletionSource();
+
+        // Act
+        var task = navigator.GroupPopAsync();
+        foreach (var source in provider.WaitingEffects.Where(x => x.Key != lastEffect).Select(static x => x.Value))
+        {
+            source.SetResult();
+        }
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        provider.WaitingEffects[lastEffect].SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Activate:Form1")]
+    [InlineData("Close:FormA1")]
+    [InlineData("Close:FormA2")]
+    public static async Task GroupPopAsyncThrowsWhenEffectFailed(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.GroupPushAsync(typeof(FormA1));
+        await navigator.GroupPushAsync(typeof(FormA2));
+
+        var source = new TaskCompletionSource();
+        source.SetException(new NotSupportedException());
+        provider.WaitingEffects[effect] = source;
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotSupportedException>(navigator.GroupPopAsync);
+        Assert.False(navigator.Executing);
+    }
+
     // ------------------------------------------------------------
     // Failed
     // ------------------------------------------------------------
@@ -264,6 +485,25 @@ public sealed class GroupPopStrategyTests
         Assert.Throws<InvalidOperationException>(() => navigator.GroupPop());
     }
 
+    [Fact]
+    public static void GroupPopFailedWithoutOtherView()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        navigator.GroupPush(typeof(FormA1));
+        navigator.GroupPush(typeof(FormA2));
+        navigator.GroupPush(typeof(FormA3));
+        var formA3 = (FormA3)navigator.CurrentView!;
+
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => navigator.GroupPop());
+        Assert.Equal(3, navigator.StackedCount);
+        Assert.True(formA3.IsVisible);
+    }
+
     // ------------------------------------------------------------
     // Mock
     // ------------------------------------------------------------
@@ -284,6 +524,9 @@ public sealed class GroupPopStrategyTests
 
     [Group(Group.A)]
     public sealed class FormA2 : MockForm;
+
+    [Group(Group.A)]
+    public sealed class FormA3 : MockForm;
 
     [Group(Group.B)]
     public sealed class FormB1 : MockForm;

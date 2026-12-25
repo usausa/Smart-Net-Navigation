@@ -4,6 +4,8 @@ using Smart.Navigation;
 
 public sealed class MockFormNavigationProvider : INavigationProvider
 {
+    private MockForm? focusedForm;
+
     public object ResolveTarget(object view)
     {
         return view;
@@ -14,6 +16,7 @@ public sealed class MockFormNavigationProvider : INavigationProvider
         var form = (MockForm)view;
 
         form.Show();
+        focusedForm = form;
     }
 
     public void CloseView(object view)
@@ -26,6 +29,9 @@ public sealed class MockFormNavigationProvider : INavigationProvider
     public void ActivateView(object view, object? parameter)
     {
         var form = (MockForm)view;
+
+        focusedForm?.Focused = null;
+        focusedForm = form;
 
         form.IsVisible = true;
         form.Focused = parameter;

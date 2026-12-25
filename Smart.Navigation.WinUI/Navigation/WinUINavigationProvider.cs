@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 
 using Smart.Navigation.Components;
 
@@ -131,46 +132,62 @@ public sealed class WinUINavigationProvider : IAsyncNavigationProvider
 
     public async Task<object?> DeactivateViewAsync(object view, INavigationParameter parameter)
     {
+        var element = Unsafe.As<FrameworkElement>(view);
+
+        var focused = options.RestoreFocus ? GetFocused(element) : null;
+
         await PlayWithGuardAsync(view, parameter, WinUINavigationEffectPhase.Deactivate).ConfigureAwait(true);
-        return DeactivateView(view);
+
+        element.Visibility = Visibility.Collapsed;
+
+        return focused;
     }
 
     private async Task PlayWithGuardAsync(object view, INavigationParameter parameter, WinUINavigationEffectPhase phase)
     {
-        var element = Unsafe.As<FrameworkElement>(view);
-
-        element.IsHitTestVisible = false;
-        try
-        {
-            await EffectAsync(element, parameter, phase).ConfigureAwait(true);
-        }
-        finally
-        {
-            element.IsHitTestVisible = true;
-        }
-    }
-
-    private Task EffectAsync(FrameworkElement element, INavigationParameter parameter, WinUINavigationEffectPhase phase)
-    {
         var key = parameter.Effect;
         if ((key is null) || !effects.TryGetValue(key, out var effect))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var container = resolver.Container;
         if (container is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return effect.EffectAsync(new WinUINavigationEffectContext
+        var element = Unsafe.As<FrameworkElement>(view);
+
+        var guard = BeginGuard(element);
+        try
         {
-            Container = container,
-            View = element,
-            Phase = phase,
-            Parameter = parameter
-        });
+            await effect.EffectAsync(new WinUINavigationEffectContext
+            {
+                Container = container,
+                View = element,
+                Phase = phase,
+                Parameter = parameter
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            guard.Stop();
+        }
+    }
+
+    private static Storyboard BeginGuard(FrameworkElement element)
+    {
+        var animation = new ObjectAnimationUsingKeyFrames();
+        animation.KeyFrames.Add(new DiscreteObjectKeyFrame { KeyTime = TimeSpan.Zero, Value = false });
+        Storyboard.SetTarget(animation, element);
+        Storyboard.SetTargetProperty(animation, nameof(UIElement.IsHitTestVisible));
+
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
+        storyboard.SeekAlignedToLastTick(TimeSpan.Zero);
+        return storyboard;
     }
 
     // ------------------------------------------------------------

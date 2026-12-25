@@ -293,6 +293,107 @@ public sealed class PopAndForwardStrategyTests
         Assert.Equal("test", context.Value.Parameter.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("Open:Form3")]
+    [InlineData("Close:Form1")]
+    [InlineData("Close:Form2")]
+    public static async Task PopAndForwardAsyncWaitsEffect(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.PushAsync(typeof(Form2));
+
+        // Act
+        var source = new TaskCompletionSource();
+        provider.WaitingEffects[effect] = source;
+        var task = navigator.PopAndForwardAsync(typeof(Form3));
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        source.SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.IsType<Form3>(navigator.CurrentView);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Open:Form3")]
+    [InlineData("Close:Form1")]
+    [InlineData("Close:Form2")]
+    public static async Task PopAndForwardAsyncWaitsAllEffects(string lastEffect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.PushAsync(typeof(Form2));
+
+        provider.WaitingEffects["Open:Form3"] = new TaskCompletionSource();
+        provider.WaitingEffects["Close:Form1"] = new TaskCompletionSource();
+        provider.WaitingEffects["Close:Form2"] = new TaskCompletionSource();
+
+        // Act
+        var task = navigator.PopAndForwardAsync(typeof(Form3));
+        foreach (var source in provider.WaitingEffects.Where(x => x.Key != lastEffect).Select(static x => x.Value))
+        {
+            source.SetResult();
+        }
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        provider.WaitingEffects[lastEffect].SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.IsType<Form3>(navigator.CurrentView);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Open:Form3")]
+    [InlineData("Close:Form1")]
+    [InlineData("Close:Form2")]
+    public static async Task PopAndForwardAsyncThrowsWhenEffectFailed(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+        await navigator.PushAsync(typeof(Form2));
+
+        var source = new TaskCompletionSource();
+        source.SetException(new NotSupportedException());
+        provider.WaitingEffects[effect] = source;
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotSupportedException>(() => navigator.PopAndForwardAsync(typeof(Form3)));
+        Assert.False(navigator.Executing);
+    }
+
     // ------------------------------------------------------------
     // Failed
     // ------------------------------------------------------------

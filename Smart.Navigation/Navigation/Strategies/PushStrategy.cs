@@ -15,7 +15,7 @@ public sealed class PushStrategy : IAsyncNavigationStrategy
     {
         descriptor = controller.ViewMapper.FindDescriptor(id);
 
-        return new StrategyResult(id, NavigationAttributes.Stacked);
+        return new StrategyResult(descriptor.Id, NavigationAttributes.Stacked);
     }
 
     public object ResolveToView(INavigationController controller)
@@ -54,7 +54,10 @@ public sealed class PushStrategy : IAsyncNavigationStrategy
             var index = count - 2;
             var deactivateTask = controller.DeactivateViewAsync(controller.ViewStack[index].View, parameter);
 
-            await Task.WhenAll(openTask, deactivateTask).ConfigureAwait(true);
+            if (!openTask.IsCompletedSuccessfully)
+            {
+                await Task.WhenAll(openTask, deactivateTask).ConfigureAwait(true);
+            }
 
             controller.ViewStack[index].RestoreParameter = await deactivateTask.ConfigureAwait(true);
         }

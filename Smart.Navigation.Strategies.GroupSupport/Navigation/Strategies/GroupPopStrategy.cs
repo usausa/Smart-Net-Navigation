@@ -1,6 +1,6 @@
 namespace Smart.Navigation.Strategies;
 
-public sealed class GroupPopStrategy : INavigationStrategy
+public sealed class GroupPopStrategy : IAsyncNavigationStrategy
 {
     private readonly bool leaveLast;
 
@@ -27,17 +27,10 @@ public sealed class GroupPopStrategy : INavigationStrategy
             throw new InvalidOperationException("Current view is not grouped.");
         }
 
-        start = controller.ViewStack.Count == 1
-            ? 0
-            : FindLastIndexOfGroup(controller.ViewStack, controller.ViewStack.Count - 2, group.Id);
-        if (start == -1)
-        {
-            start = controller.ViewStack.Count - 1;
-        }
-
+        start = FindStartOfGroup(controller.ViewStack, group.Id);
         if (leaveLast)
         {
-            start = Math.Min(start + 1, controller.ViewStack.Count);
+            start++;
         }
 
         if (start == controller.ViewStack.Count)
@@ -54,18 +47,15 @@ public sealed class GroupPopStrategy : INavigationStrategy
         return new StrategyResult(restoreStackInfo.Descriptor.Id, NavigationAttributes.Restore);
     }
 
-    private static int FindLastIndexOfGroup(List<ViewStackInfo> stack, int startIndex, object groupId)
+    private static int FindStartOfGroup(List<ViewStackInfo> stack, object groupId)
     {
-        for (var i = startIndex; i >= 0; i--)
+        var start = stack.Count - 1;
+        while ((start > 0) && Equals(groupId, GroupAttributeCache.Resolve(stack[start - 1].Descriptor.Type)?.Id))
         {
-            var groupOfStack = GroupAttributeCache.Resolve(stack[i].Descriptor.Type);
-            if ((groupOfStack is not null) && Equals(groupId, groupOfStack.Id))
-            {
-                return i;
-            }
+            start--;
         }
 
-        return -1;
+        return start;
     }
 
     public object ResolveToView(INavigationController controller)
@@ -75,16 +65,44 @@ public sealed class GroupPopStrategy : INavigationStrategy
 
     public void UpdateStack(INavigationController controller, object toView)
     {
-        // Remove old
-        for (var i = controller.ViewStack.Count - 1; i >= start; i--)
-        {
-            controller.CloseView(controller.ViewStack[i].View);
-        }
-
-        controller.ViewStack.RemoveRange(start, controller.ViewStack.Count - start);
-
         // Activate restored
         controller.ActivateView(restoreStackInfo.View, restoreStackInfo.RestoreParameter);
         restoreStackInfo.RestoreParameter = null;
+
+        // Remove old
+        var stack = controller.ViewStack;
+        for (var i = stack.Count - 1; i >= start; i--)
+        {
+            controller.CloseView(stack[i].View);
+        }
+
+        stack.RemoveRange(start, stack.Count - start);
+    }
+
+    public async Task UpdateStackAsync(IAsyncNavigationController controller, object toView, INavigationParameter parameter)
+    {
+        // Activate restored
+        var activateTask = controller.ActivateViewAsync(restoreStackInfo.View, restoreStackInfo.RestoreParameter, parameter);
+        restoreStackInfo.RestoreParameter = null;
+
+        // Remove old
+        var stack = controller.ViewStack;
+        var count = stack.Count - start;
+        Task[]? tasks = null;
+        for (var i = 0; i < count; i++)
+        {
+            var closeTask = controller.CloseViewAsync(stack[start + i].View, parameter);
+            if ((tasks is null) && !closeTask.IsCompletedSuccessfully)
+            {
+                tasks = new Task[count - i + 1];
+                tasks[0] = activateTask;
+            }
+
+            tasks?[^(count - i)] = closeTask;
+        }
+
+        await (tasks is null ? activateTask : Task.WhenAll(tasks)).ConfigureAwait(true);
+
+        stack.RemoveRange(start, count);
     }
 }

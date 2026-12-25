@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -133,46 +134,41 @@ public sealed class AvaloniaNavigationProvider : IAsyncNavigationProvider
 
     public async Task<object?> DeactivateViewAsync(object view, INavigationParameter parameter)
     {
+        var element = Unsafe.As<Control>(view);
+
+        var focused = options.RestoreFocus ? GetFocused(element) : null;
+
         await PlayWithGuardAsync(view, parameter, AvaloniaNavigationEffectPhase.Deactivate).ConfigureAwait(true);
-        return DeactivateView(view);
+
+        element.IsVisible = false;
+
+        return focused;
     }
 
     private async Task PlayWithGuardAsync(object view, INavigationParameter parameter, AvaloniaNavigationEffectPhase phase)
     {
-        var element = Unsafe.As<Control>(view);
-
-        element.IsHitTestVisible = false;
-        try
-        {
-            await EffectAsync(element, parameter, phase).ConfigureAwait(true);
-        }
-        finally
-        {
-            element.IsHitTestVisible = true;
-        }
-    }
-
-    private Task EffectAsync(Control element, INavigationParameter parameter, AvaloniaNavigationEffectPhase phase)
-    {
         var key = parameter.Effect;
         if ((key is null) || !effects.TryGetValue(key, out var effect))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var container = resolver.Container;
         if (container is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return effect.EffectAsync(new AvaloniaNavigationEffectContext
+        var element = Unsafe.As<Control>(view);
+
+        using var guard = element.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation);
+        await effect.EffectAsync(new AvaloniaNavigationEffectContext
         {
             Container = container,
             View = element,
             Phase = phase,
             Parameter = parameter
-        });
+        }).ConfigureAwait(true);
     }
 
     // ------------------------------------------------------------

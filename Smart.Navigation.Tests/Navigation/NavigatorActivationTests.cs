@@ -109,6 +109,40 @@ public sealed class NavigatorActivationTests
             recorder.Events);
     }
 
+    [Fact]
+    public static void KeepActivationWhenCanceled()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        navigator.Forward(typeof(Activation1Form));
+        navigator.Confirm += static (_, args) => args.Cancel = true;
+        navigator.ExecutingChanged += (_, _) => recorder.Events.Add(navigator.Executing ? "Executing.Start" : "Executing.End");
+        recorder.Events.Clear();
+
+        // Act
+        navigator.Forward(typeof(Activation2Form));
+
+        // Assert
+        Assert.Equal(["Executing.Start", "Executing.End"], recorder.Events);
+    }
+
+    [Fact]
+    public static async Task KeepActivationWhenCanceledAsync()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        await navigator.ForwardAsync(typeof(Activation1Form));
+        navigator.Confirm += static (_, args) => args.Cancel = true;
+        navigator.ExecutingChanged += (_, _) => recorder.Events.Add(navigator.Executing ? "Executing.Start" : "Executing.End");
+        recorder.Events.Clear();
+
+        // Act
+        await navigator.ForwardAsync(typeof(Activation2Form));
+
+        // Assert
+        Assert.Equal(["Executing.Start", "Executing.End"], recorder.Events);
+    }
+
     // ------------------------------------------------------------
     // Failure
     // ------------------------------------------------------------
@@ -166,6 +200,22 @@ public sealed class NavigatorActivationTests
     }
 
     [Fact]
+    public static async Task ReactivateWhenNavigatingFromFailedAsync()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        await navigator.ForwardAsync(typeof(ThrowFromForm));
+        recorder.Events.Clear();
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => navigator.ForwardAsync(typeof(Activation1Form)));
+
+        // Assert
+        Assert.Equal(["ThrowFromForm.OnDeactivated", "ThrowFromForm.OnActivated"], recorder.Events);
+        Assert.IsType<ThrowFromForm>(navigator.CurrentView);
+    }
+
+    [Fact]
     public static void KeepActivatedWhenNavigatedToFailed()
     {
         // Arrange
@@ -212,6 +262,64 @@ public sealed class NavigatorActivationTests
         ((Navigator)navigator).Dispose();
 
         Assert.Equal(["Activation1Form.OnDeactivated"], recorder.Events);
+    }
+
+    [Fact]
+    public static void DeactivateOnceWhenDisposedWhileConfirming()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        navigator.Forward(typeof(Activation1Form));
+        navigator.Confirm += (_, args) =>
+        {
+            ((Navigator)navigator).Dispose();
+            args.Cancel = true;
+        };
+        recorder.Events.Clear();
+
+        // Act
+        Assert.False(navigator.Forward(typeof(Activation2Form)));
+
+        // Assert
+        Assert.Equal(["Activation1Form.OnDeactivated"], recorder.Events);
+    }
+
+    [Fact]
+    public static async Task DeactivateOnceWhenDisposedWhileConfirmingAsync()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        await navigator.ForwardAsync(typeof(ConfirmForm));
+        var form = (ConfirmForm)navigator.CurrentView!;
+        recorder.Events.Clear();
+
+        // Act
+        var task = navigator.ForwardAsync(typeof(Activation1Form));
+        ((Navigator)navigator).Dispose();
+        form.Source.SetResult(false);
+
+        // Assert
+        Assert.False(await task);
+        Assert.Equal(["ConfirmForm.OnDeactivated"], recorder.Events);
+    }
+
+    [Fact]
+    public static async Task DeactivateOnceWhenDisposedAndConfirmThrownAsync()
+    {
+        // Arrange
+        var (navigator, recorder) = CreateNavigator();
+        await navigator.ForwardAsync(typeof(ConfirmForm));
+        var form = (ConfirmForm)navigator.CurrentView!;
+        recorder.Events.Clear();
+
+        // Act
+        var task = navigator.ForwardAsync(typeof(Activation1Form));
+        ((Navigator)navigator).Dispose();
+        form.Source.SetException(new InvalidOperationException("Test"));
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => task);
+        Assert.Equal(["ConfirmForm.OnDeactivated"], recorder.Events);
     }
 
     // ------------------------------------------------------------
@@ -267,6 +375,18 @@ public sealed class NavigatorActivationTests
             : base(recorder)
         {
         }
+    }
+
+    public sealed class ConfirmForm : ActivationForm, IConfirmRequestAsync
+    {
+        public TaskCompletionSource<bool> Source { get; } = new();
+
+        public ConfirmForm(EventRecorder recorder)
+            : base(recorder)
+        {
+        }
+
+        public Task<bool> CanNavigateAsync(INavigationContext context) => Source.Task;
     }
 
     public sealed class ThrowForm : ActivationForm

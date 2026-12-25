@@ -3,8 +3,7 @@ namespace Smart.Navigation.Mappers;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
-[RequiresDynamicCode("PathViewMapperOptions uses Assembly.GetType for dynamic type resolution which is not AOT compatible.")]
-[RequiresUnreferencedCode("PathViewMapperOptions uses Assembly.GetType which may not work with trimming.")]
+[RequiresUnreferencedCode("Uses Assembly.GetType to find view types by name; the types may be trimmed.")]
 public sealed class PathViewMapperOptions
 {
     private readonly List<Assembly> assemblies = [];

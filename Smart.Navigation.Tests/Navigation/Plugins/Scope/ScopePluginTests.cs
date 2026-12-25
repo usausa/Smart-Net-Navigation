@@ -87,6 +87,30 @@ public sealed class ScopePluginTests
     }
 
     [Fact]
+    public static void ScopeReleasedWhenNavigationFailed()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+        navigator.Forward(typeof(Data2Form));
+        var data = ((Data2Form)navigator.CurrentView!).Data;
+
+        // Act
+        Assert.Throws<InvalidOperationException>(() => navigator.Forward(typeof(DataFailureForm)));
+
+        // Assert
+        Assert.False(data.IsTerminated);
+
+        // Act
+        navigator.Forward(typeof(Data1Form));
+
+        // Assert
+        Assert.True(data.IsTerminated);
+        Assert.True(data.IsDisposed);
+    }
+
+    [Fact]
     public static void ScopeByRequestType()
     {
         // Arrange
@@ -288,6 +312,22 @@ public sealed class ScopePluginTests
     {
         [Scope]
         public ScopeData Data { get; set; } = default!;
+    }
+
+    public sealed class DataFailureForm : MockForm, INavigationEventSupport
+    {
+        [Scope]
+        public ScopeData Data { get; set; } = default!;
+
+        public void OnNavigatingFrom(INavigationContext context)
+        {
+        }
+
+        public void OnNavigatingTo(INavigationContext context) => throw new InvalidOperationException("Test");
+
+        public void OnNavigatedTo(INavigationContext context)
+        {
+        }
     }
 
     public sealed class Object1Form : MockForm

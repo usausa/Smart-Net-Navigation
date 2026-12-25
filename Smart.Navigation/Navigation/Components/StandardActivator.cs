@@ -2,8 +2,7 @@ namespace Smart.Navigation.Components;
 
 using System.Diagnostics.CodeAnalysis;
 
-[RequiresDynamicCode("StandardActivator uses Activator.CreateInstance which is not AOT compatible. Use a DI container instead.")]
-[RequiresUnreferencedCode("StandardActivator uses Activator.CreateInstance which may not work with trimming. Use a DI container instead.")]
+[RequiresUnreferencedCode("Uses Activator.CreateInstance to create types that are only known at runtime; their constructors may be trimmed.")]
 public sealed class StandardActivator : IActivator
 {
     public object Create(Type type)

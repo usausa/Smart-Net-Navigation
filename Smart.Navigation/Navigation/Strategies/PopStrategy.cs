@@ -49,13 +49,20 @@ public sealed class PopStrategy : IAsyncNavigationStrategy
         restoreStackInfo.RestoreParameter = null;
 
         // Remove old
-        var closeTasks = new Task[level];
+        Task[]? tasks = null;
         for (var i = 0; i < level; i++)
         {
-            closeTasks[i] = controller.CloseViewAsync(controller.ViewStack[controller.ViewStack.Count - level + i].View, parameter);
+            var closeTask = controller.CloseViewAsync(controller.ViewStack[controller.ViewStack.Count - level + i].View, parameter);
+            if ((tasks is null) && !closeTask.IsCompletedSuccessfully)
+            {
+                tasks = new Task[level - i + 1];
+                tasks[0] = activateTask;
+            }
+
+            tasks?[^(level - i)] = closeTask;
         }
 
-        await Task.WhenAll([activateTask, .. closeTasks]).ConfigureAwait(true);
+        await (tasks is null ? activateTask : Task.WhenAll(tasks)).ConfigureAwait(true);
 
         controller.ViewStack.RemoveRange(controller.ViewStack.Count - level, level);
     }

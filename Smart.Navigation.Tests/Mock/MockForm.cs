@@ -27,7 +27,7 @@ public abstract class MockForm : IDisposable
         }
     }
 
-    public void Show()
+    public virtual void Show()
     {
         IsOpen = true;
         IsVisible = true;

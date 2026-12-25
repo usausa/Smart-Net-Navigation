@@ -91,7 +91,6 @@ public static class NavigatorConfigExtensions
         return config.UseViewMapper<IdViewMapper>();
     }
 
-    [RequiresUnreferencedCode("AutoRegister uses reflection to scan custom attributes on types. This may not work with trimming. Use the Source Generator generated registration code instead.")]
     public static void AutoRegister(this IIdViewRegister register, IEnumerable<Type> types)
     {
         foreach (var type in types)
@@ -111,8 +110,7 @@ public static class NavigatorConfigExtensions
         }
     }
 
-    [RequiresDynamicCode("UsePathViewMapper uses PathViewMapper which relies on dynamic type resolution not compatible with AOT. Use UseIdViewMapper or UseDirectViewMapper instead.")]
-    [RequiresUnreferencedCode("UsePathViewMapper uses PathViewMapper which relies on Assembly.GetType and may not work with trimming. Use UseIdViewMapper or UseDirectViewMapper instead.")]
+    [RequiresUnreferencedCode("Uses PathViewMapper, which finds view types by name; the types may be trimmed.")]
     public static NavigatorConfig UsePathViewMapper(this NavigatorConfig config, Action<PathViewMapperOptions> action)
     {
         var options = new PathViewMapperOptions();
@@ -239,8 +237,8 @@ public static class NavigatorConfigExtensions
         return config.UseConverter(new DelegateConverter(callback));
     }
 
-    [RequiresUnreferencedCode("UseConverter with IObjectConverter uses SmartConverter which relies on reflection to discover types at runtime.")]
-    [RequiresDynamicCode("UseConverter with IObjectConverter uses SmartConverter which uses MakeGenericType/MakeGenericMethod at runtime.")]
+    [RequiresUnreferencedCode("Uses ObjectConverter, which uses reflection to discover types at runtime.")]
+    [RequiresDynamicCode("Uses ObjectConverter, which uses MakeGenericType/MakeGenericMethod at runtime.")]
     public static NavigatorConfig UseConverter(this NavigatorConfig config, IObjectConverter converter)
     {
         return config.UseConverter(new SmartConverter(converter));

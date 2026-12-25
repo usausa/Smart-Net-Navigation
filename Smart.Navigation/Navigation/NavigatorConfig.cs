@@ -14,8 +14,8 @@ public sealed class NavigatorConfig : INavigatorConfig
 {
     private readonly ComponentConfig config = new();
 
-    [RequiresUnreferencedCode("Default NavigatorConfig uses StandardActivator, ParameterPlugin and ScopePlugin which rely on reflection. Use explicit configuration for AOT-compatible setup.")]
-    [RequiresDynamicCode("Default NavigatorConfig uses ParameterPlugin and ScopePlugin which use dynamic delegate creation. Use explicit configuration for AOT-compatible setup.")]
+    [RequiresUnreferencedCode("Uses StandardActivator, SmartConverter, ParameterPlugin and ScopePlugin by default; constructors and properties of views and view models may be trimmed.")]
+    [RequiresDynamicCode("Uses SmartConverter by default, which uses MakeGenericType/MakeGenericMethod at runtime.")]
     public NavigatorConfig()
     {
         config.Add<IViewMapper, DirectViewMapper>();

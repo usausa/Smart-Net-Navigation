@@ -78,16 +78,9 @@ public sealed class MauiNavigationProvider : IAsyncNavigationProvider
 
         v.IsVisible = true;
 
-        if (options.RestoreFocus)
+        if (options.RestoreFocus && (parameter is VisualElement focused))
         {
-            if (parameter is VisualElement focused)
-            {
-                focused.Focus();
-            }
-            else
-            {
-                v.Focus();
-            }
+            focused.Focus();
         }
     }
 
@@ -126,52 +119,50 @@ public sealed class MauiNavigationProvider : IAsyncNavigationProvider
 
     public async Task<object?> DeactivateViewAsync(object view, INavigationParameter parameter)
     {
+        var element = Unsafe.As<View>(view);
+
+        var focused = options.RestoreFocus ? GetFocused(element) : null;
+
         await PlayWithGuardAsync(view, parameter, MauiNavigationEffectPhase.Deactivate).ConfigureAwait(true);
-        return DeactivateView(view);
+
+        element.IsVisible = false;
+
+        return focused;
     }
 
     private async Task PlayWithGuardAsync(object view, INavigationParameter parameter, MauiNavigationEffectPhase phase)
     {
-        var element = Unsafe.As<View>(view);
-        var layout = element as Layout;
-
-        var previousInputTransparent = element.InputTransparent;
-        var previousCascade = layout?.CascadeInputTransparent ?? false;
-
-        element.InputTransparent = true;
-        layout?.CascadeInputTransparent = true;
-        try
-        {
-            await EffectAsync(element, parameter, phase).ConfigureAwait(true);
-        }
-        finally
-        {
-            element.InputTransparent = previousInputTransparent;
-            layout?.CascadeInputTransparent = previousCascade;
-        }
-    }
-
-    private Task EffectAsync(View element, INavigationParameter parameter, MauiNavigationEffectPhase phase)
-    {
         var key = parameter.Effect;
         if ((key is null) || !effects.TryGetValue(key, out var effect))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var container = resolver.Container;
         if (container is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return effect.EffectAsync(new MauiNavigationEffectContext
+        var guard = new Grid { ZIndex = int.MaxValue, GestureRecognizers = { new TapGestureRecognizer() } };
+        AbsoluteLayout.SetLayoutFlags(guard, AbsoluteLayoutFlags.WidthProportional | AbsoluteLayoutFlags.HeightProportional);
+        AbsoluteLayout.SetLayoutBounds(guard, new Rect(0, 0, 1, 1));
+
+        container.Children.Add(guard);
+        try
         {
-            Container = container,
-            View = element,
-            Phase = phase,
-            Parameter = parameter
-        });
+            await effect.EffectAsync(new MauiNavigationEffectContext
+            {
+                Container = container,
+                View = Unsafe.As<View>(view),
+                Phase = phase,
+                Parameter = parameter
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            container.Children.Remove(guard);
+        }
     }
 
     // ------------------------------------------------------------

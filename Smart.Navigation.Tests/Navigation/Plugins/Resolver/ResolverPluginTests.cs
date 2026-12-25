@@ -7,6 +7,8 @@ public sealed class ResolverPluginTests
 {
     private const string ScopeName = nameof(ScopeName);
 
+    private const string OtherScopeName = nameof(OtherScopeName);
+
     [Fact]
     public static void Resolver()
     {
@@ -160,6 +162,122 @@ public sealed class ResolverPluginTests
         Assert.True(form4.ScopeObject.IsDisposed);
     }
 
+    [Fact]
+    public static void ResolverMultipleContext()
+    {
+        // Arrange
+        var config = new ResolverConfig();
+        config.UseAutoBinding();
+        config.UsePageContextScope();
+        config.Bind<ScopeObject>().ToSelf().InPageContextScope(ScopeName);
+        config.Bind<OtherScopeObject>().ToSelf().InPageContextScope(OtherScopeName);
+
+        var resolver = config.ToResolver();
+
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseActivator(resolver)
+            .AddResolverPlugin(resolver)
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(MultipleForm));
+
+        var form1 = (MultipleForm)navigator.CurrentView!;
+
+        navigator.Forward(typeof(Resolver2Form));
+
+        // Assert
+        var form2 = (Resolver2Form)navigator.CurrentView!;
+        Assert.Same(form1.ScopeObject, form2.ScopeObject);
+        Assert.False(form1.ScopeObject.IsDisposed);
+        Assert.True(form1.OtherScopeObject.IsDisposed);
+
+        // Act
+        navigator.Forward(typeof(MultipleForm));
+
+        // Assert
+        var form3 = (MultipleForm)navigator.CurrentView!;
+        Assert.Same(form1.ScopeObject, form3.ScopeObject);
+        Assert.NotSame(form1.OtherScopeObject, form3.OtherScopeObject);
+        Assert.False(form3.OtherScopeObject.IsDisposed);
+
+        // Act
+        navigator.Forward(typeof(Resolver1Form));
+
+        // Assert
+        Assert.True(form3.ScopeObject.IsDisposed);
+        Assert.True(form3.OtherScopeObject.IsDisposed);
+    }
+
+    [Fact]
+    public static void ResolverInheritedContext()
+    {
+        // Arrange
+        var config = new ResolverConfig();
+        config.UseAutoBinding();
+        config.UsePageContextScope();
+        config.Bind<ScopeObject>().ToSelf().InPageContextScope(ScopeName);
+
+        var resolver = config.ToResolver();
+
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseActivator(resolver)
+            .AddResolverPlugin(resolver)
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(InheritedForm));
+
+        // Assert
+        var form = (InheritedForm)navigator.CurrentView!;
+        Assert.False(form.ScopeObject.IsDisposed);
+
+        // Act
+        navigator.Forward(typeof(Resolver1Form));
+
+        // Assert
+        Assert.True(form.ScopeObject.IsDisposed);
+    }
+
+    [Fact]
+    public static void ResolverViewModelContext()
+    {
+        // Arrange
+        var config = new ResolverConfig();
+        config.UseAutoBinding();
+        config.UsePageContextScope();
+        config.Bind<ScopeObject>().ToSelf().InPageContextScope(ScopeName);
+
+        var resolver = config.ToResolver();
+
+        var navigator = new NavigatorConfig()
+            .UseMockWindowProvider()
+            .UseActivator(resolver)
+            .AddResolverPlugin(resolver)
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(ContextWindow));
+
+        var viewModel1 = (ContextWindowViewModel)navigator.CurrentTarget!;
+
+        navigator.Forward(typeof(ContextWindow));
+
+        // Assert
+        var viewModel2 = (ContextWindowViewModel)navigator.CurrentTarget!;
+        Assert.NotSame(viewModel1, viewModel2);
+        Assert.Same(viewModel1.ScopeObject, viewModel2.ScopeObject);
+        Assert.False(viewModel2.ScopeObject.IsDisposed);
+
+        // Act
+        navigator.Forward(typeof(EmptyWindow));
+
+        // Assert
+        Assert.True(viewModel2.ScopeObject.IsDisposed);
+    }
+
     public sealed class Resolver1Form : MockForm;
 
     [PageContext(ScopeName)]
@@ -210,6 +328,55 @@ public sealed class ResolverPluginTests
         }
     }
 
+    [PageContext(ScopeName)]
+    [PageContext(OtherScopeName)]
+    public sealed class MultipleForm : MockForm
+    {
+        public ScopeObject ScopeObject { get; }
+
+        public OtherScopeObject OtherScopeObject { get; }
+
+        public MultipleForm(ScopeObject scope, OtherScopeObject otherScope)
+        {
+            ScopeObject = scope;
+            OtherScopeObject = otherScope;
+        }
+    }
+
+    [PageContext(ScopeName)]
+    public abstract class ContextForm : MockForm;
+
+    public sealed class InheritedForm : ContextForm
+    {
+        public ScopeObject ScopeObject { get; }
+
+        public InheritedForm(ScopeObject scope)
+        {
+            ScopeObject = scope;
+        }
+    }
+
+    public sealed class EmptyWindow : MockWindow;
+
+    public sealed class ContextWindow : MockWindow
+    {
+        public ContextWindow(ContextWindowViewModel viewModel)
+        {
+            Context = viewModel;
+        }
+    }
+
+    [PageContext(ScopeName)]
+    public sealed class ContextWindowViewModel
+    {
+        public ScopeObject ScopeObject { get; }
+
+        public ContextWindowViewModel(ScopeObject scope)
+        {
+            ScopeObject = scope;
+        }
+    }
+
     public sealed class ScopeObject : IInitializable, IDisposable
     {
         public bool IsInitialized { get; private set; }
@@ -220,6 +387,16 @@ public sealed class ResolverPluginTests
         {
             IsInitialized = true;
         }
+
+        public void Dispose()
+        {
+            IsDisposed = true;
+        }
+    }
+
+    public sealed class OtherScopeObject : IDisposable
+    {
+        public bool IsDisposed { get; private set; }
 
         public void Dispose()
         {

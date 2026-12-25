@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 
-public sealed class NavigationContainer
+public static class NavigationContainer
 {
     public static readonly DependencyProperty NavigatorProperty = DependencyProperty.RegisterAttached(
         "Navigator",
@@ -12,12 +12,12 @@ public sealed class NavigationContainer
         typeof(NavigationContainer),
         new PropertyMetadata(HandlePropertyChanged));
 
-    public static INavigator GetNavigator(DependencyObject obj)
+    public static INavigator? GetNavigator(DependencyObject obj)
     {
-        return (INavigator)obj.GetValue(NavigatorProperty);
+        return (INavigator?)obj.GetValue(NavigatorProperty);
     }
 
-    public static void SetNavigator(DependencyObject obj, INavigator value)
+    public static void SetNavigator(DependencyObject obj, INavigator? value)
     {
         obj.SetValue(NavigatorProperty, value);
     }

@@ -165,6 +165,51 @@ public sealed class ParameterPluginTests
     }
 
     // ------------------------------------------------------------
+    // Effect
+    // ------------------------------------------------------------
+
+    private sealed class InitialEffectPlugin : PluginBase
+    {
+        public override void OnPrepareParameter(
+            IPluginContext pluginContext,
+            INavigationContext navigationContext,
+            INavigationParameterPrepare parameter)
+        {
+            if (navigationContext.FromId is null)
+            {
+                parameter.WithEffect("Plugin");
+            }
+        }
+    }
+
+    [Fact]
+    public void CallerEffectIsUsedAgainAfterPluginOverwritesIt()
+    {
+        // arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .AddPlugin(new InitialEffectPlugin())
+            .ToNavigator();
+
+        string? capturedEffect = null;
+        navigator.Navigated += (_, args) => capturedEffect = args.Context.Parameter.Effect;
+
+        var parameter = new NavigationParameter().WithEffect("Fade");
+
+        // act: initial (plugin overwrites)
+        navigator.Forward(typeof(ToForm), parameter);
+
+        // assert
+        Assert.Equal("Plugin", capturedEffect);
+
+        // act: next (plugin does nothing)
+        navigator.Forward(typeof(ToForm), parameter);
+
+        // assert
+        Assert.Equal("Fade", capturedEffect);
+    }
+
+    // ------------------------------------------------------------
     //
     // ------------------------------------------------------------
 

@@ -106,6 +106,46 @@ public sealed class ParameterPluginTests
         Assert.Equal(456, convertForm2.Value2);
     }
 
+    [Fact]
+    public static void ParameterDuplicatedNameFailed()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+        navigator.Forward(typeof(Form1));
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidOperationException>(() => navigator.Forward(typeof(DuplicatedForm)));
+        Assert.Contains(typeof(DuplicatedForm).FullName!, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("name=[value]", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Throws<InvalidOperationException>(() => navigator.Forward(typeof(DuplicatedForm)));
+        Assert.Throws<InvalidOperationException>(() => navigator.Forward(typeof(HiddenForm)));
+    }
+
+    [Fact]
+    public static void ParameterSameNameByDirection()
+    {
+        // Arrange
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .ToNavigator();
+
+        // Act
+        navigator.Forward(typeof(DirectionForm));
+
+        var directionForm1 = (DirectionForm)navigator.CurrentView!;
+        directionForm1.Output = "abc";
+
+        navigator.Forward(typeof(DirectionForm));
+
+        // Assert
+        var directionForm2 = (DirectionForm)navigator.CurrentView!;
+        Assert.Equal("abc", directionForm2.Input1);
+        Assert.Equal("abc", directionForm2.Input2);
+        Assert.Equal("abc", directionForm2.Input3);
+    }
+
     public sealed class Form1 : MockForm
     {
         [Parameter]
@@ -167,5 +207,47 @@ public sealed class ParameterPluginTests
 
         [Parameter]
         public int Value2 { get; set; }
+    }
+
+    public sealed class DuplicatedForm : MockForm
+    {
+        [Parameter]
+        public string? Other1 { get; set; }
+
+        [Parameter("Value")]
+        public string? Value1 { get; set; }
+
+        [Parameter]
+        public string? Other2 { get; set; }
+
+        [Parameter("value")]
+        public string? Value2 { get; set; }
+    }
+
+    public class BaseForm : MockForm
+    {
+        [Parameter]
+        public object? Value { get; set; }
+    }
+
+    public sealed class HiddenForm : BaseForm
+    {
+        [Parameter]
+        public new string? Value { get; set; }
+    }
+
+    public sealed class DirectionForm : MockForm
+    {
+        [Parameter(Directions.Import, "Value")]
+        public string? Input1 { get; set; }
+
+        [Parameter(Directions.Import, "Value")]
+        public string? Input2 { get; set; }
+
+        [Parameter(Directions.Export, "Value")]
+        public string? Output { get; set; }
+
+        [Parameter(Directions.Import, "Value")]
+        public string? Input3 { get; set; }
     }
 }

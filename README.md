@@ -7,7 +7,7 @@
 * Navigation by control switching.
 * Navigation to view by id.
 * Multiplatform support.
-* MVVM support with WPF and MAUI provider.
+* MVVM support with WPF, WinUI, MAUI and Avalonia provider.
 * Parameter support between target.
 * Stacked navigation support.
 * Lifecycle event support.
@@ -56,7 +56,7 @@ navigator.Forward(ViewId.Menu);
 
 ```csharp
 navigator = new NavigatorConfig()
-    .UseControlNavigationProvider(ContainerPanel)
+    .UseWindowsFormsNavigationProvider(ContainerPanel)
     .ToNavigator();
 ```
 
@@ -99,11 +99,7 @@ navigator = new NavigatorConfig()
 ```
 
 ```xml
-<AbsoluteLayout>
-    <AbsoluteLayout.Behaviors>
-        <navigation:NavigationContainerBehavior Navigator="{Binding Navigator}" />
-    </AbsoluteLayout.Behaviors>
-</AbsoluteLayout>
+<AbsoluteLayout navigation:NavigationContainer.Navigator="{Binding Navigator}" />
 ```
 
 ### Avalonia
@@ -216,7 +212,7 @@ navigator.Forward(typeof(View1));
 
 ```csharp
 // Configuration method
-NavigatorConfig UsePathViewMapper(Action<PathViewMapperOptions> action)
+NavigatorConfig UsePathViewMapper(Action<PathViewMapperOptions> action);
 ```
 
 ```csharp
@@ -241,7 +237,7 @@ namespace Example.Views.Children
 
 // config
 var navigator = new NavigatorConfig()
-    .UseMockFormProvider()
+    .UseSomeProvider()
     .UsePathViewMapper(option =>
     {
         option.Root = "Example.Views";
@@ -267,11 +263,11 @@ Non stacked navigation.
 ```csharp
 bool Forward(object id);
 
-bool Forward(object id, INavigationParameter parameter);
+bool Forward(object id, INavigationParameter? parameter);
 
 Task<bool> ForwardAsync(object id);
 
-Task<bool> ForwardAsync(object id, INavigationParameter parameter);
+Task<bool> ForwardAsync(object id, INavigationParameter? parameter);
 ```
 
 ### Push
@@ -281,11 +277,11 @@ Stacked navigation.
 ```csharp
 bool Push(object id);
 
-bool Push(object id, INavigationParameter parameter);
+bool Push(object id, INavigationParameter? parameter);
 
 Task<bool> PushAsync(object id);
 
-Task<bool> PushAsync(object id, INavigationParameter parameter);
+Task<bool> PushAsync(object id, INavigationParameter? parameter);
 ```
 
 ### Pop
@@ -295,19 +291,19 @@ Pop stack navigation.
 ```csharp
 bool Pop();
 
-bool Pop(INavigationParameter parameter);
+bool Pop(INavigationParameter? parameter);
 
 bool Pop(int level);
 
-bool Pop(int level, INavigationParameter parameter);
+bool Pop(int level, INavigationParameter? parameter);
 
 Task<bool> PopAsync();
 
-Task<bool> PopAsync(INavigationParameter parameter);
+Task<bool> PopAsync(INavigationParameter? parameter);
 
 Task<bool> PopAsync(int level);
 
-Task<bool> PopAsync(int level, INavigationParameter parameter);
+Task<bool> PopAsync(int level, INavigationParameter? parameter);
 ```
 
 ### PopAndForward
@@ -321,11 +317,11 @@ bool PopAndForward(object id, int level);
 
 bool PopAllAndForward(object id);
 
-bool PopAndForward(object id, INavigationParameter parameter);
+bool PopAndForward(object id, INavigationParameter? parameter);
 
-bool PopAndForward(object id, int level, INavigationParameter parameter);
+bool PopAndForward(object id, int level, INavigationParameter? parameter);
 
-bool PopAllAndForward(object id, INavigationParameter parameter);
+bool PopAllAndForward(object id, INavigationParameter? parameter);
 
 Task<bool> PopAndForwardAsync(object id);
 
@@ -333,11 +329,11 @@ Task<bool> PopAndForwardAsync(object id, int level);
 
 Task<bool> PopAllAndForwardAsync(object id);
 
-Task<bool> PopAndForwardAsync(object id, INavigationParameter parameter);
+Task<bool> PopAndForwardAsync(object id, INavigationParameter? parameter);
 
-Task<bool> PopAndForwardAsync(object id, int level, INavigationParameter parameter);
+Task<bool> PopAndForwardAsync(object id, int level, INavigationParameter? parameter);
 
-Task<bool> PopAllAndForwardAsync(object id, INavigationParameter parameter);
+Task<bool> PopAllAndForwardAsync(object id, INavigationParameter? parameter);
 ```
 
 ### Create custom navigation
@@ -348,7 +344,7 @@ Implement the following interface to create custom navigation.
 public interface INavigationStrategy
 {
     // Initialize
-    StragtegyResult Initialize(INavigationController controller);
+    StrategyResult? Initialize(INavigationController controller);
 
     // Resolve next view
     object ResolveToView(INavigationController controller);
@@ -373,7 +369,7 @@ await navigator.ForwardAsync(ViewId.Detail, new NavigationParameter().WithPushEf
 ## Navigator property
 
 ```csharp
-public interface INavigator
+public interface INavigator : INotifyPropertyChanged
 {
     // Stack count
     int StackedCount { get; }
@@ -390,8 +386,8 @@ public interface INavigator
     // Navigating status
     bool Executing { get; }
 
-    // Exit navigator (forced: closes all views immediately, bypasses Confirm pipeline)
-    void Exit();
+    // Exit navigator (closes all views, bypasses Confirm pipeline, returns false while navigating)
+    bool Exit();
 
     // Navigate with strategy
     bool Navigate(INavigationStrategy strategy, INavigationParameter? parameter);
@@ -434,7 +430,7 @@ public interface INavigationEventSupportAsync
 ```csharp
 public interface INavigationContext
 {
-    object FromId { get; }
+    object? FromId { get; }
 
     object ToId { get; }
 
@@ -453,13 +449,19 @@ public interface INavigationParameter
 
     T GetValue<T>();
 
-    T GetValueOrDefault<T>(string key);
+    T? GetValueOrDefault<T>(string key);
 
-    T GetValueOrDefault<T>();
+    T? GetValueOrDefault<T>();
 
     T GetValueOr<T>(string key, T defaultValue);
 
     T GetValueOr<T>(T defaultValue);
+
+    bool TryGetValue<T>(string key, out T value);
+
+    bool TryGetValue<T>(out T value);
+
+    string? Effect { get; }
 }
 ```
 
@@ -493,19 +495,19 @@ public static class NavigationAttributesExtensions
 public interface INavigator
 {
     // Cancel confirm event
-    event EventHandler<ConfirmEventArgs> Confirm;
+    event EventHandler<ConfirmEventArgs>? Confirm;
 
     // Navigating event before stack changed
-    event EventHandler<NavigationEventArgs> Navigating;
+    event EventHandler<NavigationEventArgs>? Navigating;
 
     // Navigating event after stack changed
-    event EventHandler<NavigationEventArgs> Navigated;
+    event EventHandler<NavigationEventArgs>? Navigated;
 
     // Navigator exit event
-    event EventHandler<EventArgs> Exited;
+    event EventHandler<EventArgs>? Exited;
 
     // Navigation executing changed event
-    event EventHandler<EventArgs> ExecutingChanged;
+    event EventHandler<EventArgs>? ExecutingChanged;
 }
 ```
 
@@ -525,13 +527,13 @@ public sealed class NavigationEventArgs : EventArgs
 {
     public INavigationContext Context { get; }
 
-    public object FromView { get; }
+    public object? FromView { get; }
 
-    public object FromTarget { get; }
+    public object? FromTarget { get; }
 
     public object ToView { get; }
 
-    public object ToTarget { get; }
+    public object? ToTarget { get; }
 }
 ```
 
@@ -560,19 +562,9 @@ public interface IConfirmRequestAsync
 Navigator external notification reception interface.
 
 ```csharp
-public interface INotifySupport
-{
-    void NavigatorNotify(object parameter);
-}
-
 public interface INotifySupport<in T>
 {
     void NavigatorNotify(T parameter);
-}
-
-public interface INotifySupportAsync
-{
-    Task NavigatorNotifyAsync(object parameter);
 }
 
 public interface INotifySupportAsync<in T>
@@ -585,10 +577,10 @@ Notification method is as follows.
 
 ```csharp
 // Usage
-navigator.Notyfy(parameter);
+navigator.Notify(parameter);
 
 // Usage(Async)
-await navigator.NotyfyAsync(parameter);
+await navigator.NotifyAsync(parameter);
 ```
 
 ### INavigatorAware
@@ -640,7 +632,7 @@ public interface IEffectFactory
 ```csharp
 public interface IConverter
 {
-    object Convert(object value, Type type);
+    object? Convert(object? value, Type type);
 }
 ```
 
@@ -666,19 +658,19 @@ public sealed class View2
 // Test
 navigator.Forward(typeof(View1));
 
-var view1 = (View1)navigator.CurrentView;
+var view1 = (View1)navigator.CurrentView!;
 view1.IntParameter = 123;
 
 navigator.Forward(typeof(View2));
 
-var view2 = (View2)navigator.CurrentView;
+var view2 = (View2)navigator.CurrentView!;
 Assert.Equal(123, view2.IntParameter);
 ```
 
 * Set to property with same name.
 * Even if the name of the property is different, it can be specified by attribute.
 * I/O direction can be limited by ``Directions.Import``/``Directions.Export``.
-* When different types are converted by IConverter.
+* Different types are converted by ``IConverter``.
 
 ### Scope plugin
 
@@ -697,23 +689,23 @@ public sealed class Data1View
 public sealed class Data2View
 {
     [Scope]
-    public ScopeData Data { get; set; }
+    public ScopeData Data { get; set; } = default!;
 }
 
 public sealed class Data3View
 {
     [Scope]
-    public ScopeData Data { get; set; }
+    public ScopeData Data { get; set; } = default!;
 }
 
 // Test
 navigator.Forward(typeof(Data1View));
 
-navigator.Forward(typeof(Data2View)); // ScopeDate create and initialized
-var view2 = (Data2View)navigator.CurrentView;
+navigator.Forward(typeof(Data2View)); // ScopeData created and initialized
+var view2 = (Data2View)navigator.CurrentView!;
 
 navigator.Forward(typeof(Data3View));
-var view3 = (Data3View)navigator.CurrentView;
+var view3 = (Data3View)navigator.CurrentView!;
 
 Assert.Equal(view3.Data, view2.Data);
 
@@ -784,20 +776,23 @@ Implement the following interface and register to NavigatorConfig.
 ```csharp
 public interface IPlugin
 {
+    // Process before confirm
+    void OnPrepareParameter(IPluginContext pluginContext, INavigationContext navigationContext, INavigationParameterPrepare parameter);
+
     // Process when view created
-    void OnCreate(IPluginContext context, object view, object target);
+    void OnCreate(IPluginContext pluginContext, object view, object? target);
 
     // Process when view closed
-    void OnClose(IPluginContext context, object view, object target);
+    void OnClose(IPluginContext pluginContext, object view, object? target);
 
     // Process before stack is changed
-    void OnNavigatingFrom(IPluginContext context, object view, object target);
+    void OnNavigatingFrom(IPluginContext pluginContext, INavigationContext navigationContext, object? view, object? target);
 
     // Process before stack is changed
-    void OnNavigatingTo(IPluginContext context, object view, object target);
+    void OnNavigatingTo(IPluginContext pluginContext, INavigationContext navigationContext, object view, object? target);
 
     // Process after stack is changed
-    void OnNavigatedTo(IPluginContext context, object view, object target);
+    void OnNavigatedTo(IPluginContext pluginContext, INavigationContext navigationContext, object view, object? target);
 }
 ```
 
@@ -808,7 +803,7 @@ public interface IPluginContext
 {
     void Save<T>(Type type, T value);
 
-    T Load<T>(Type type);
+    T? Load<T>(Type type);
 
     T LoadOr<T>(Type type, T defaultValue);
 
@@ -844,13 +839,14 @@ config.AddNavigator(static (resolver, config) => config.UseSomeProvider());
 
 ## Source Generator
 
-`Usa.Smart.Navigation` includes a Source Generator that automatically generates view mapper registration code from `[ViewSource]` and `[View]` attributes.
+`Usa.Smart.Navigation` includes a Source Generator that automatically generates the view list for the view mapper from `[ViewSource]` and `[View]` attributes.
 
 ```csharp
-// Declare the source class with [ViewSource]
-[ViewSource]
-public partial class ViewMapper
+// Declare the source method with [ViewSource]
+public static partial class ViewRegistry
 {
+    [ViewSource]
+    public static partial IEnumerable<KeyValuePair<ViewId, Type>> ListViews();
 }
 
 // Annotate views with [View]
@@ -864,10 +860,10 @@ public sealed class DetailView
 {
 }
 
-// config (generated mapper is used automatically)
+// config
 var navigator = new NavigatorConfig()
     .UseSomeProvider()
-    .UseIdViewMapper(m => ViewMapper.Register(m))
+    .UseIdViewMapper(m => m.AutoRegister(ViewRegistry.ListViews()))
     .ToNavigator();
 ```
 

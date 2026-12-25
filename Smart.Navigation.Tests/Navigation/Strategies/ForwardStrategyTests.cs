@@ -136,6 +136,100 @@ public sealed class ForwardStrategyTests
         Assert.Equal("test", context.Value.Parameter.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("Open:Form2")]
+    [InlineData("Close:Form1")]
+    public static async Task ForwardAsyncWaitsEffect(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+
+        // Act
+        var source = new TaskCompletionSource();
+        provider.WaitingEffects[effect] = source;
+        var task = navigator.ForwardAsync(typeof(Form2));
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        source.SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.IsType<Form2>(navigator.CurrentView);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Open:Form2")]
+    [InlineData("Close:Form1")]
+    public static async Task ForwardAsyncWaitsAllEffects(string lastEffect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+
+        provider.WaitingEffects["Open:Form2"] = new TaskCompletionSource();
+        provider.WaitingEffects["Close:Form1"] = new TaskCompletionSource();
+
+        // Act
+        var task = navigator.ForwardAsync(typeof(Form2));
+        foreach (var source in provider.WaitingEffects.Where(x => x.Key != lastEffect).Select(static x => x.Value))
+        {
+            source.SetResult();
+        }
+
+        // Assert
+        Assert.False(task.IsCompleted);
+        Assert.True(navigator.Executing);
+
+        // Act
+        provider.WaitingEffects[lastEffect].SetResult();
+
+        // Assert
+        Assert.True(await task);
+        Assert.Equal(1, navigator.StackedCount);
+        Assert.IsType<Form2>(navigator.CurrentView);
+        Assert.False(navigator.Executing);
+    }
+
+    [Theory]
+    [InlineData("Open:Form2")]
+    [InlineData("Close:Form1")]
+    public static async Task ForwardAsyncThrowsWhenEffectFailed(string effect)
+    {
+        // Arrange
+        var provider = new MockAsyncFormNavigationProvider(new EventRecorder());
+        var navigator = new NavigatorConfig()
+            .UseMockFormProvider()
+            .UseProvider(provider)
+            .ToNavigator();
+
+        await navigator.ForwardAsync(typeof(Form1));
+
+        var source = new TaskCompletionSource();
+        source.SetException(new NotSupportedException());
+        provider.WaitingEffects[effect] = source;
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotSupportedException>(() => navigator.ForwardAsync(typeof(Form2)));
+        Assert.False(navigator.Executing);
+    }
+
     // ------------------------------------------------------------
     // Mock
     // ------------------------------------------------------------
